@@ -1,0 +1,85 @@
+// 앱 상태 한곳 — 화면은 S를 읽기만 하고, 바꿀 때는 아래 함수를 쓴다.
+import * as be from "./backend.js";
+import { newId, MIN } from "./util.js";
+import { KINDS } from "./types.js";
+
+export const S = {
+  mode: "local", uid: "", fid: null, loaded: false,
+  meta: null, members: {}, people: {}, meds: {}, records: {},
+  sel: null,       // 지금 보고 있는 구성원 id
+  tab: "home",
+};
+const SESSION_KEY = "familylog.session";
+const listeners = new Set();
+let sorted = null, unwatch = null;
+
+export const onChange = (fn) => listeners.add(fn);
+const emit = () => listeners.forEach((fn) => fn());
+export function setUI(patch) { Object.assign(S, patch); if (patch.sel) persist(); emit(); }
+
+function persist() { localStorage.setItem(SESSION_KEY, JSON.stringify({ fid: S.fid, sel: S.sel })); }
+export function loadSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY)) || {}; } catch { return {}; } }
+
+export async function boot() {
+  const r = await be.initBackend();
+  S.mode = r.mode; S.uid = r.uid;
+  const ses = loadSession();
+  if (ses.fid) enter(ses.fid, ses.sel);
+  else emit();
+}
+export function enter(fid, sel = null) {
+  S.fid = fid; S.sel = sel; S.loaded = false; persist();
+  unwatch?.();
+  const need = new Set(["meta", "members", "people", "meds", "records"]);
+  unwatch = be.watchFamily(fid, (part) => {
+    Object.assign(S, part);
+    if (part.records) sorted = null;
+    Object.keys(part).forEach((k) => need.delete(k));
+    if (!need.size) S.loaded = true;
+    const list = peopleList();
+    if (list.length && !S.people[S.sel]) S.sel = list[0].id;
+    emit();
+  }, leave);
+  emit();
+}
+export function leave() {
+  unwatch?.(); unwatch = null;
+  Object.assign(S, { fid: null, loaded: false, meta: null, members: {}, people: {}, meds: {}, records: {}, sel: null, tab: "home" });
+  sorted = null;
+  localStorage.removeItem(SESSION_KEY);
+  emit();
+}
+
+// ---------- 읽기 ----------
+export const peopleList = () => Object.entries(S.people).map(([id, p]) => ({ id, ...p })).sort((a, b) => (a.order || 0) - (b.order || 0));
+export const medList = () => Object.entries(S.meds).map(([id, m]) => ({ id, ...m })).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+export const medsFor = (pid) => medList().filter((m) => !m.pid || m.pid === pid);
+export function recs() { // 최신순
+  if (!sorted) sorted = Object.entries(S.records).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.at - a.at);
+  return sorted;
+}
+export const recsOf = (pid, type) => recs().filter((r) => r.pid === pid && (!type || r.type === type));
+export const lastOf = (pid, type) => recs().find((r) => r.pid === pid && r.type === type && r.at <= Date.now() + MIN);
+export const typesOf = (p) => Object.keys(p?.types || {}).filter((k) => p.types[k]);
+export const myNick = () => S.members[S.uid]?.nick || "";
+
+// ---------- 쓰기 ----------
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== "" && v !== null));
+export function saveRecord(rec) {
+  const { id = newId(), ...body } = rec;
+  be.save(S.fid, "records/" + id, clean({ ...body, by: S.uid, byNick: myNick() })).catch(console.error);
+  return id;
+}
+export const deleteRecord = (id) => be.save(S.fid, "records/" + id, null).catch(console.error);
+export function savePerson(p) {
+  const { id = newId(), ...body } = p;
+  if (!body.types) body.types = Object.fromEntries(KINDS[body.kind].types.map((t) => [t, true]));
+  if (!body.order) body.order = Date.now();
+  be.save(S.fid, "people/" + id, clean(body)).catch(console.error);
+  return id;
+}
+export const deletePerson = (id) => be.save(S.fid, "people/" + id, null).catch(console.error);
+export function saveMed(m) { const { id = newId(), ...body } = m; be.save(S.fid, "meds/" + id, clean(body)).catch(console.error); return id; }
+export const deleteMed = (id) => be.save(S.fid, "meds/" + id, null).catch(console.error);
+export const saveMeta = (patch) => be.save(S.fid, "meta", { ...S.meta, ...patch }).catch(console.error);
+export const removeMember = (uid) => be.save(S.fid, "members/" + uid, null).catch(console.error);

@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "families": {
+      "$fid": {
+        ".read": "auth != null && root.child('families').child($fid).child('members').child(auth.uid).exists()",
+        "meta": {
+          ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || root.child('families').child($fid).child('members').child(auth.uid).exists())",
+          ".validate": "newData.hasChildren(['owner', 'secret', 'joinOpen']) && newData.child('secret').isString() && newData.child('secret').val().length === 6 && newData.child('joinOpen').isBoolean()"
+        },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && ((auth.uid === $uid && (data.exists() || (root.child('families').child($fid).child('meta').child('joinOpen').val() === true && newData.child('code').val() === root.child('families').child($fid).child('meta').child('secret').val()))) || (!newData.exists() && root.child('families').child($fid).child('members').child(auth.uid).exists()))",
+            ".validate": "newData.child('nick').isString() && newData.child('nick').val().length > 0 && newData.child('nick').val().length <= 20"
+          }
+        },
+        "people": {
+          "$pid": {
+            ".write": "auth != null && root.child('families').child($fid).child('members').child(auth.uid).exists()",
+            ".validate": "newData.child('nick').isString() && newData.child('nick').val().length <= 20"
+          }
+        },
+        "meds": {
+          "$mid": {
+            ".write": "auth != null && root.child('families').child($fid).child('members').child(auth.uid).exists()",
+            ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 40"
+          }
+        },
+        "records": {
+          ".indexOn": ["at"],
+          "$rid": {
+            ".write": "auth != null && root.child('families').child($fid).child('members').child(auth.uid).exists()",
+            ".validate": "newData.hasChildren(['pid', 'type', 'at']) && newData.child('at').isNumber() && newData.child('type').isString()"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+// 기록 종류 정의 — 새 종류를 넣을 때는 여기와 views/sheet.js의 FORMS만 고치면 된다.
+import { esc, fmtDur } from "./util.js";
+
+const P = {
+  temp: '<path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/>',
+  med: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7z"/><path d="m8.5 8.5 7 7"/>',
+  meal: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9.5 4c0 1.5 1 1.5 1 3M13.5 4c0 1.5 1 1.5 1 3"/>',
+  diaper: '<path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"/>',
+  sleep: '<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>',
+  symptom: '<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>',
+  hospital: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',
+  growth: '<path d="M4 18l5-5 4 3 7-8"/><path d="M15.5 8H20v4.5"/>',
+  home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  chart: '<path d="M5 20v-9M12 20V4M19 20v-6"/>',
+  gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  chev: '<path d="M9 6l6 6-6 6"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+};
+export const icon = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`;
+
+export const MEAL_KINDS = ["분유", "모유", "이유식", "밥", "간식", "물"];
+export const SYMPTOMS = ["기침", "콧물", "구토", "설사", "발진", "두통", "복통", "목 아픔", "기운 없음"];
+
+// summary(rec): 목록에 보이는 한 줄. 사용자 글은 반드시 esc()로 감싼다.
+export const TYPES = {
+  temp: { label: "체온", verb: "체온 기록", summary: (r) => Number(r.v).toFixed(1) + "℃" + (r.site ? " · " + esc(r.site) : "") },
+  med: { label: "복약", verb: "약 기록", summary: (r) => esc(r.name || "약") + (r.dose ? " " + esc(r.dose) : "") },
+  meal: { label: "식사", verb: "식사 기록", summary: (r) => esc(r.kind || "식사") + (r.amt ? " " + esc(r.amt) + (r.unit || "") : "") },
+  diaper: { label: "기저귀", verb: "기저귀 기록", summary: (r) => (r.pee && r.poo ? "소변 + 대변" : r.poo ? "대변" : "소변") + (r.state && r.poo ? " · " + esc(r.state) : "") },
+  sleep: { label: "수면", verb: "수면 기록", summary: (r) => (r.end ? fmtDur(r.end - r.at) + " 잤어요" : "자는 중") },
+  symptom: { label: "증상", verb: "증상 기록", summary: (r) => (r.tags || []).map(esc).join(", ") || "증상 메모" },
+  hospital: { label: "병원", verb: "병원 방문 기록", summary: () => "병원 다녀옴" },
+  growth: { label: "키·몸무게", verb: "키·몸무게 기록", summary: (r) => [r.h ? r.h + "cm" : "", r.w ? r.w + "kg" : ""].filter(Boolean).join(" · ") },
+};
+export const TYPE_KEYS = Object.keys(TYPES);
+
+// 구성원 유형별로 처음에 켜 두는 기록 종류 (설정에서 사람마다 바꿀 수 있다)
+export const KINDS = {
+  baby: { label: "아기", types: ["temp", "med", "meal", "diaper", "sleep", "symptom", "hospital", "growth"] },
+  kid: { label: "어린이", types: ["temp", "med", "meal", "sleep", "symptom", "hospital", "growth"] },
+  adult: { label: "어른", types: ["temp", "med", "symptom", "hospital", "growth"] },
+};
+export const EMOJIS = ["🐻", "🐰", "🐱", "🐶", "🦊", "🐼", "🐯", "🐥", "🐳", "🦁", "🐨", "🐹", "🐸", "🦄", "🐢", "🌻"];
