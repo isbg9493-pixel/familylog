@@ -32,8 +32,10 @@ js/charts.js          SVG 그래프
 js/notify.js          텔레그램 알림 (기록한 기기가 가족방으로 보냄, 서버 없음)
 js/remind.js          간격 알림 예약 (식사 feedH, 약 gapH → gas/Code.gs가 시각이 되면 가족방으로 보냄)
 gas/Code.gs           구글 앱스 스크립트: 1분마다 예약을 확인해 텔레그램으로 보내는 알림 시계
+js/quick.js           한 번에 기록하기(지난번과 같게) — 홈의 길게 누르기와 보드 모드가 쓴다
+js/episodes.js        아팠던 기간 묶기(고열·증상 기록이 이어진 날)
 js/demo.js            체험 모드 예시 기록
-js/views/*.js         화면: onboarding, home, timeline, analysis, settings, sheet(입력), common
+js/views/*.js         화면: onboarding, home, timeline, analysis, settings, sheet(입력), common, board(보드 모드), summary(병원용 요약), plans(일정)
 database.rules.json   Realtime Database 보안 규칙 (고치면 콘솔에도 다시 붙여 넣기)
 ```
 
@@ -43,6 +45,15 @@ database.rules.json   Realtime Database 보안 규칙 (고치면 콘솔에도 �
 탭 막대 가운데 + 는 기록 버튼. 입력 시트의 종류 칩으로 기록 종류를 바꾼다. 체온 입력에서 해열제로 등록한 약을 함께 기록할 수 있다.
 시안에서 가져오지 않은 것: 사진 첨부(개인정보 최소).
 
+## 그 밖의 화면 (2026-12-22 추가)
+- **길게 누르기**: 식사·기저귀·수면 타일을 0.55초 누르면 지난번과 같게 바로 기록(`quick.js`). 약은 실수로 기록되면 안 되므로 넣지 않는다.
+- **오늘 현황 접기**, 오늘 타임라인은 5개만 보이고 '더 보기'. 방금 저장한 줄은 잠깐 강조(`S.flash`). 타일 순서는 구성원마다(`torder`).
+- **보드 모드**(`?board=1` 또는 홈 오른쪽 위 '보드'): 집에 켜 둔 아이패드용. 큰 버튼 한 번에 기록, 화면 꺼짐 방지. 탭 막대 없음.
+- **병원용 요약**: 최근 3일/7일 체온 그래프·약·증상·날짜별 표. 글로 보내기·복사·가족방 전송.
+- **일정**: 예방접종·검진·진료 날짜를 직접 넣는다(앱이 시기를 정해 주지 않는다). 전날 오후 8시 가족방 알림. '다녀왔어요'는 병원 기록으로 바꾼다.
+- **아팠던 기간**(분석 탭): 고열·증상 기록이 이어진 날을 묶고, 가족 흐름을 60일 띠로 보여 준다. 병 이름은 짐작하지 않는다.
+- 아이패드 홈에는 '가족 한눈에 보기'가 더 보인다.
+
 ## 상태 흐름
 처음(가족 만들기 / 코드로 들어가기) → 불러오는 중 → 홈 ⇄ 기록 ⇄ 분석 ⇄ 설정.
 기록 입력은 어느 화면에서든 아래에서 올라오는 시트 하나로 한다.
@@ -51,7 +62,7 @@ database.rules.json   Realtime Database 보안 규칙 (고치면 콘솔에도 �
 ```
 families/{fid}/meta      { name, owner, secret, joinOpen, createdAt, t1?, t2?, tgOn?, tgToken?, tgChat?, tgTypes?, gasUrl? }
 families/{fid}/members   { uid: { nick, code, joinedAt } }     ← 기기 단위(익명 로그인)
-families/{fid}/people    { pid: { nick, emoji, kind, types{}, order, by?, bm?, feedH? } }
+families/{fid}/people    { pid: { nick, emoji, kind, types{}, order, by?, bm?, feedH?, torder?, plans{ id: { title, at, memo } } } }
 families/{fid}/meds      { mid: { name, dose, pid?, daily, gapH?, fever, remind? } }
 families/{fid}/records   { rid: { pid, type, at, by, byNick, ...종류별 값 } }
 ```

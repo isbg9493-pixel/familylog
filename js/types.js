@@ -17,6 +17,10 @@ const P = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
+  board: '<rect x="3.5" y="4.5" width="17" height="12" rx="2.5"/><path d="M9 20h6M12 16.5V20"/>',
+  doc: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5v4h4M10 12h5M10 15.5h5"/>',
+  cal: '<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  up: '<path d="M6 14l6-6 6 6"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
 };
 export const icon = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`;
@@ -65,4 +69,11 @@ export function ageLabel(p, now = Date.now()) {
   const m = ageMonths(p, now);
   if (m === null) return Math.max(0, new Date(now).getFullYear() - p.by) + "세";
   return m < 24 ? Math.max(0, m) + "개월" : Math.floor(m / 12) + "세";
+}
+
+// 홈 타일 순서 — 구성원이 정한 순서(torder)가 먼저, 나머지는 기본 순서
+export function orderedTypes(p) {
+  const on = TYPE_KEYS.filter((t) => p?.types?.[t]);
+  const first = (p?.torder || []).filter((t) => on.includes(t));
+  return [...first, ...on.filter((t) => !first.includes(t))];
 }

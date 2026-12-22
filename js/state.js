@@ -10,6 +10,7 @@ export const S = {
   mode: "local", uid: "", fid: null, loaded: false,
   meta: null, members: {}, people: {}, meds: {}, records: {},
   sel: null,       // 지금 보고 있는 구성원 id
+  flash: null,     // 방금 저장한 기록 id (타임라인에서 잠깐 강조)
   tab: "home",
 };
 const SESSION_KEY = "familylog.session";
@@ -100,5 +101,14 @@ export function savePerson(p) {
 export const deletePerson = (id) => be.save(S.fid, "people/" + id, null).catch(console.error);
 export function saveMed(m) { const { id = newId(), ...body } = m; be.save(S.fid, "meds/" + id, clean(body)).catch(console.error); later(reschedAll); return id; }
 export const deleteMed = (id) => be.save(S.fid, "meds/" + id, null).catch(console.error);
+// 일정(예방접종·검진·진료) — 구성원 아래에 둔다: people/{pid}/plans/{id} = { title, at, memo }
+export const plansOf = (pid) => Object.entries(S.people[pid]?.plans || {}).map(([id, p]) => ({ id, pid, ...p })).sort((a, b) => a.at - b.at);
+export function savePlan(pid, plan) {
+  const { id = newId(), ...body } = plan;
+  be.save(S.fid, "people/" + pid + "/plans/" + id, clean(body)).catch(console.error);
+  later(reschedAll);
+  return id;
+}
+export function deletePlan(pid, id) { be.save(S.fid, "people/" + pid + "/plans/" + id, null).catch(console.error); later(reschedAll); }
 export const saveMeta = (patch) => be.save(S.fid, "meta", { ...S.meta, ...patch }).catch(console.error);
 export const removeMember = (uid) => be.save(S.fid, "members/" + uid, null).catch(console.error);

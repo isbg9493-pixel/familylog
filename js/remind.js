@@ -3,7 +3,7 @@
 // 간격 숫자는 가족이 설정한 값만 쓴다(구성원의 feedH, 약의 gapH).
 import { S, recsOf, medsFor } from "./state.js";
 import { TYPES } from "./types.js";
-import { fmtTime, fmtDur, HOUR } from "./util.js";
+import { fmtTime, fmtDur, fmtDay, HOUR, DAY, startOfDay } from "./util.js";
 
 const GAS_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
 export const cleanGasUrl = (v) => { const u = String(v || "").trim(); return GAS_RE.test(u) ? u : ""; };
@@ -36,12 +36,23 @@ export function resched(pid) {
   if (feedAt) setJob("feed_" + pid, feedAt, "🍼 " + p.nick + " · 마지막 식사 후 " + fmtDur(p.feedH * HOUR) + "이 지났어요\n마지막: " + fmtTime(lastMeal.at) + " " + plain(TYPES.meal.summary(lastMeal)));
   else cancelJob("feed_" + pid);
 
+  reschedPlans(pid);
   for (const m of medsFor(pid)) {
     const key = "med_" + pid + "_" + m.id;
     const last = recsOf(pid, "med").find((r) => r.mid === m.id && r.at <= now);
     const due = last && m.gapH && !m.daily && m.remind !== false ? last.at + m.gapH * HOUR : 0;
     if (due > now) setJob(key, due, "💊 " + p.nick + " · " + m.name + " 등록한 간격 " + fmtDur(m.gapH * HOUR) + "이 지났어요\n마지막: " + fmtTime(last.at) + (last.dose ? " " + last.dose : ""));
     else cancelJob(key);
+  }
+}
+// 일정: 전날 저녁 8시에 한 번 알린다. (이미 지난 시각이면 걸지 않는다)
+export const planRemindAt = (plan) => startOfDay(plan.at) - DAY + 20 * HOUR;
+function reschedPlans(pid) {
+  const now = Date.now(), p = S.people[pid];
+  for (const [id, plan] of Object.entries(p.plans || {})) {
+    const at = planRemindAt(plan);
+    if (at > now) setJob("plan_" + id, at, "🗓️ 내일 일정: " + p.nick + " · " + plan.title + "\n" + fmtDay(plan.at, plan.at) + " " + fmtTime(plan.at) + (plan.memo ? "\n메모: " + plan.memo : ""));
+    else cancelJob("plan_" + id);
   }
 }
 export function reschedAll() { sent.clear(); Object.keys(S.people).forEach(resched); }

@@ -17,5 +17,5 @@ export function recordRow(r, showPerson = false) {
   const p = S.people[r.pid];
   const mine = S.members[S.uid]?.nick;
   const sub = [showPerson && p ? esc(p.nick) : "", r.memo ? esc(r.memo) : "", r.byNick && r.byNick !== mine ? esc(r.byNick) + " 기록" : ""].filter(Boolean).join(" · ");
-  return `<button class="tl" data-rec="${r.id}" style="--c:var(--c-${r.type})"><span class="tt">${fmtTime(r.at)}</span><span class="td"></span><span class="tm"><b>${TYPES[r.type].label}</b>${TYPES[r.type].summary(r)}${r.type === "temp" ? bandBadge(r.v) : ""}${sub ? ` <span class="t2">· ${sub}</span>` : ""}</span></button>`;
+  return `<button class="tl${r.id === S.flash ? " flash" : ""}" data-rec="${r.id}" style="--c:var(--c-${r.type})"><span class="tt">${fmtTime(r.at)}</span><span class="td"></span><span class="tm"><b>${TYPES[r.type].label}</b>${TYPES[r.type].summary(r)}${r.type === "temp" ? bandBadge(r.v) : ""}${sub ? ` <span class="t2">· ${sub}</span>` : ""}</span></button>`;
 }

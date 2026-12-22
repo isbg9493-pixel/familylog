@@ -1,7 +1,7 @@
 // 설정 — 가족 코드, 함께 쓰는 기기, 구성원, 약 목록, 내보내기
 import { S, peopleList, medList, savePerson, deletePerson, saveMed, deleteMed, saveMeta, removeMember, leave, recs, typesOf } from "../state.js";
 import { formatCode, wipeLocal } from "../backend.js";
-import { TYPES, TYPE_KEYS, KINDS, EMOJIS, icon, ageLabel, tempBands } from "../types.js";
+import { TYPES, TYPE_KEYS, KINDS, EMOJIS, icon, ageLabel, tempBands, orderedTypes } from "../types.js";
 import { esc, randCode, toLocalInput } from "../util.js";
 import { openSheet, setSheetBody, closeSheet, toast } from "./sheet.js";
 import { seedDemo } from "../demo.js";
@@ -157,6 +157,7 @@ export function openPersonEditor(id) {
     <label class="field"><span>식사 간격 알림 (시간, 선택)</span><input class="input" type="number" inputmode="decimal" step="0.25" min="0" max="24" data-in="feedH" value="${esc(f.feedH || "")}" placeholder="예: 3 또는 2.5 · 비워 두면 알리지 않아요"></label>
     <p class="note" style="padding-left:0">마지막 식사(수유) 기록에서 이 시간이 지나면 가족방으로 알려요.</p>
     <div class="field"><span class="flabel">홈에 보일 기록</span><div class="chips">${TYPE_KEYS.map((t) => `<button type="button" class="chip" data-type="${t}" aria-pressed="${!!typesNow()[t]}">${TYPES[t].label}</button>`).join("")}</div></div>
+    <div class="field"><span class="flabel">홈 타일 순서 (앞으로 보낼 것을 눌러요)</span><div class="chips">${orderedTypes({ types: typesNow(), torder: f.torder }).map((t, i) => `<button type="button" class="chip" data-first="${t}" ${i === 0 ? 'aria-pressed="true"' : ""}>${i + 1}. ${TYPES[t].label}</button>`).join("")}</div></div>
     <div class="actions">${old ? `<button type="button" class="btn danger" data-del>삭제</button>` : ""}<button type="button" class="btn primary" data-save>${old ? "저장" : "추가"}</button></div>`;
   openSheet(old ? "구성원 고치기" : "구성원 추가", html(), (body) => {
     body.oninput = (e) => { if (e.target.dataset.in) f[e.target.dataset.in] = e.target.value; };
@@ -165,13 +166,17 @@ export function openPersonEditor(id) {
       if (d.emoji) f.emoji = d.emoji;
       else if (d.kind) { f.kind = d.kind; if (!old) f.types = null; }
       else if (d.type) { f.types = typesNow(); f.types[d.type] = !f.types[d.type]; }
+      else if (d.first) { // 누른 것을 한 칸 앞으로
+        const cur = orderedTypes({ types: typesNow(), torder: f.torder }), i = cur.indexOf(d.first);
+        if (i > 0) { [cur[i - 1], cur[i]] = [cur[i], cur[i - 1]]; f.torder = cur; }
+      }
       else if ("del" in d) { if (confirm(f.nick + "의 기록도 함께 보이지 않게 돼요. 삭제할까요?")) { deletePerson(id); closeSheet(); } return; }
       else if ("save" in d) {
         if (!f.nick.trim()) return toast("별명을 적어 주세요");
         const by = Number(f.by) || "", bm = Number(f.bm) || "", yNow = new Date().getFullYear();
         if (by && (by < 1900 || by > yNow)) return toast("태어난 해를 확인해 주세요");
         if (bm && (bm < 1 || bm > 12)) return toast("태어난 달은 1부터 12까지예요");
-        savePerson({ ...f, id: id || undefined, nick: f.nick.trim(), types: typesNow(), by, bm: by ? bm : "", feedH: Number(f.feedH) > 0 ? Math.min(24, Number(f.feedH)) : "" }); closeSheet(); return;
+        savePerson({ ...f, id: id || undefined, nick: f.nick.trim(), types: typesNow(), by, bm: by ? bm : "", feedH: Number(f.feedH) > 0 ? Math.min(24, Number(f.feedH)) : "", torder: orderedTypes({ types: typesNow(), torder: f.torder }) }); closeSheet(); return;
       } else return;
       setSheetBody(html());
     };
