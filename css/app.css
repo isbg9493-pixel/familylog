@@ -170,11 +170,11 @@ input[type="range"] { width: 100%; height: 44px; accent-color: var(--accent); ma
 /* ---------- 홈: 한 줄 알림, 간편 기록, 오늘 현황, 타임라인 ---------- */
 .notebar { display: flex; align-items: center; gap: 10px; background: var(--note-bg); border: 0.5px solid var(--card-border); border-radius: 14px; padding: 10px 14px; font-size: 0.9375rem; font-weight: 500; margin-bottom: 4px; }
 .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.qtile { min-height: 92px; padding: 10px 4px 8px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: color-mix(in srgb, var(--c) 11%, var(--card)); border: 1px solid color-mix(in srgb, var(--c) 26%, transparent); transition: transform 0.15s; }
+.qtile { min-height: 108px; padding: 10px 4px 8px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: color-mix(in srgb, var(--c) 11%, var(--card)); border: 1px solid color-mix(in srgb, var(--c) 26%, transparent); transition: transform 0.15s; }
 .qtile:active { transform: scale(0.95); }
 .qtile svg { width: 28px; height: 28px; color: var(--c); }
 .qtile .ql { font-size: 0.875rem; font-weight: 700; }
-.qtile .qs { font-size: 0.6875rem; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.qtile .qs { font-size: 0.6875rem; line-height: 1.35; color: var(--label-2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .stat { text-align: left; background: var(--card); border: 0.5px solid var(--card-border); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); min-height: 92px; display: flex; flex-direction: column; gap: 1px; }
 .stat .sl { display: flex; align-items: center; gap: 5px; font-size: 0.8125rem; font-weight: 700; color: color-mix(in srgb, var(--c) 68%, #000); }
@@ -199,3 +199,20 @@ input[type="range"] { width: 100%; height: 44px; accent-color: var(--accent); ma
 .linkbox { margin-top: 16px; border: 0.5px solid var(--card-border); background: var(--fill-2); border-radius: var(--r-md); padding: 4px 14px 10px; }
 @media (prefers-color-scheme: dark) { .stat .sl, .tl .tm b { color: var(--c); } }
 @media (min-width: 900px) { .quick { grid-template-columns: repeat(4, minmax(0, 1fr)); } .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------- 체온 구간, 누구 기록인지 고르기 ---------- */
+.bands { display: grid; grid-template-columns: var(--a) var(--b) 1fr; gap: 2px; height: 8px; margin: 0 10px; }
+.bands i { border-radius: 4px; } .bands .ok { background: var(--ok); } .bands .warm { background: var(--warn); } .bands .hot { background: var(--c-temp); }
+.bandlabels { display: grid; grid-template-columns: var(--a) var(--b) 1fr; gap: 2px; margin: 4px 10px 0; font-size: 0.6875rem; color: var(--label-2); text-align: center; white-space: nowrap; }
+.bandlabels b { display: block; font-size: 0.75rem; color: var(--label); }
+.bandnow { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.9375rem; font-weight: 600; }
+.banddot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.banddot.ok { background: var(--ok); } .banddot.warm { background: var(--warn); } .banddot.hot { background: var(--c-temp); }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--fill-2); vertical-align: middle; margin-left: 6px; }
+.badge .banddot { width: 8px; height: 8px; }
+.who { display: flex; gap: 8px; overflow-x: auto; margin: 2px -20px 0; padding: 2px 20px 8px; scrollbar-width: none; }
+.who::-webkit-scrollbar { display: none; }
+.who .chip { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 0 14px 0 8px; min-height: 48px; }
+.who .chip .em { font-size: 1.375rem; }
+.who .chip small { font-size: 0.75rem; opacity: 0.75; font-weight: 500; }
+.person small { font-size: 0.6875rem; color: var(--label-2); font-weight: 500; margin-top: -3px; }

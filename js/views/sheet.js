@@ -1,6 +1,6 @@
 // 아래에서 올라오는 입력 시트 + 기록 입력 폼 + 알림 띠
-import { S, saveRecord, deleteRecord, recsOf, lastOf, medsFor } from "../state.js";
-import { TYPES, TYPE_KEYS, MEAL_KINDS, SYMPTOMS, icon } from "../types.js";
+import { S, setUI, peopleList, saveRecord, deleteRecord, recsOf, lastOf, medsFor } from "../state.js";
+import { TYPES, TYPE_KEYS, MEAL_KINDS, SYMPTOMS, icon, tempBands, tempBand, ageLabel, ageMonths } from "../types.js";
 import { $, esc, toLocalInput, fromLocalInput, fmtTime, fmtDur, agoAt, MIN, HOUR, round1 } from "../util.js";
 
 const sheetEl = () => $("#sheet"), scrim = () => $("#scrim");
@@ -67,12 +67,15 @@ function formHTML(f, editing) {
   const pid = f.pid;
   let h = "";
   if (!editing) {
+    const who = eligible(f.type);
+    if (who.length > 1) h += `<span class="flabel" style="margin-top:6px">누구 기록인가요?</span><div class="who" role="group" aria-label="누구 기록인지 고르기">${who.map((p) => `<button type="button" class="chip" data-who="${p.id}" aria-pressed="${p.id === pid}"><span class="em">${esc(p.emoji || "🙂")}</span>${esc(p.nick)}${ageLabel(p) ? `<small>${ageLabel(p)}</small>` : ""}</button>`).join("")}</div>`;
     const types = TYPE_KEYS.filter((t) => S.people[pid]?.types?.[t]);
     if (types.length > 1) h += `<div class="typebar" role="group" aria-label="기록 종류">${types.map((t) => `<button type="button" class="chip" data-switch="${t}" style="--c:var(--c-${t})" aria-pressed="${f.type === t}">${icon(t)}${TYPES[t].label}</button>`).join("")}</div>`;
   }
   if (f.type === "temp") {
     h += `<div class="bignum"><button type="button" class="step" data-step="-0.1" aria-label="0.1도 내리기">−</button><div><span class="num" id="tempnum">${Number(f.v).toFixed(1)}</span></div><span class="unit">℃</span><button type="button" class="step" data-step="0.1" aria-label="0.1도 올리기">+</button></div>
-      <input type="range" min="35" max="41.5" step="0.1" value="${f.v}" data-in="v" aria-label="체온">
+      <input type="range" min="${T_MIN}" max="${T_MAX}" step="0.1" value="${f.v}" data-in="v" aria-label="체온">
+      ${bandBar()}<div id="bandnow">${bandNow(f)}</div>
       <div class="field"><span class="flabel">잰 곳</span>${chips("site", ["귀", "이마", "겨드랑이"], f.site)}</div>`;
     const fm = editing ? [] : medsFor(pid).filter((m) => m.fever);
     if (fm.length) h += `<div class="linkbox">` + fm.map((m) => {
@@ -105,6 +108,8 @@ function formHTML(f, editing) {
     if (f.poo) h += `<div class="field"><span class="flabel">대변 상태</span>${chips("state", ["보통", "묽음", "단단함"], f.state || "")}</div>`;
   }
   if (f.type === "sleep") {
+    const asleep = !editing && lastOf(pid, "sleep");
+    if (asleep && !asleep.end) h += `<div class="linkbox" style="padding:12px 14px"><b style="font-weight:600">${esc(S.people[pid]?.nick || "")} · 지금 자는 중이에요 (${fmtDur(Date.now() - asleep.at)}째)</b><button type="button" class="btn tint block small" style="margin-top:8px" data-wake>일어난 시각 기록하기</button></div>`;
     h += `<label class="toggle field"><span style="margin:0;font-size:1rem;color:var(--label);font-weight:500">아직 자는 중</span><input type="checkbox" data-check="ongoing" ${f.end ? "" : "checked"}></label>`;
     if (f.end) h += `<label class="field"><span>일어난 시각</span><input class="input" type="datetime-local" data-time="end" value="${toLocalInput(f.end)}"></label><p class="note">${f.end > f.at ? fmtDur(f.end - f.at) + " 잤어요" : "일어난 시각이 잠든 시각보다 빨라요"}</p>`;
   }
@@ -122,20 +127,43 @@ function formHTML(f, editing) {
   return h;
 }
 
-export function openRecord(type, pid, rec, preset = {}) {
-  if (!rec && type === "sleep") { const last = lastOf(pid, "sleep"); if (last && !last.end) rec = { ...last, end: Date.now() }; } // 자는 중이면 '일어남'부터
-  const editing = !!rec;
-  const f = rec ? { ...rec, tags: [...(rec.tags || [])] } : { ...defaults(type, pid), ...preset };
-  const person = S.people[pid];
-  const title = (person ? person.nick + " · " : "") + TYPES[type].label;
-  const redraw = () => { setSheetBody(formHTML(f, editing)); };
+// 그 종류를 기록하는 구성원 (없으면 모두)
+function eligible(type) { const all = peopleList(); const on = all.filter((p) => p.types?.[type]); return on.length ? on : all; }
 
-  openSheet(title, formHTML(f, editing), (body) => {
+const T_MIN = 35, T_MAX = 41.5;
+function bandBar() {
+  const b = tempBands(S.meta), pct = (v) => ((v - T_MIN) / (T_MAX - T_MIN)) * 100;
+  const cols = `--a:${pct(b.mild).toFixed(1)}%;--b:${(pct(b.high) - pct(b.mild)).toFixed(1)}%`;
+  const below = (v) => (v - 0.1).toFixed(1);
+  return `<div class="bands" style="${cols}" aria-hidden="true"><i class="ok"></i><i class="warm"></i><i class="hot"></i></div>
+    <div class="bandlabels" style="${cols}"><span><b>정상</b>~${below(b.mild)}</span><span><b>미열</b></span><span><b>고열</b>${b.high.toFixed(1)}~</span></div>`;
+}
+function bandNow(f) {
+  const band = tempBand(Number(f.v), S.meta), b = tempBands(S.meta);
+  const range = band.key === "ok" ? b.mild.toFixed(1) + "℃ 미만" : band.key === "warm" ? b.mild.toFixed(1) + "~" + (b.high - 0.1).toFixed(1) + "℃" : b.high.toFixed(1) + "℃ 이상";
+  const m = ageMonths(S.people[f.pid], f.at);
+  const baby = m !== null && m < 3 && Number(f.v) >= 38 ? `<p class="note" style="color:var(--danger);font-weight:600;padding-left:0">생후 3개월 미만 아기가 38℃ 이상이면 컨디션과 상관없이 바로 응급실 진료를 받으라고 질병관리청이 안내해요.</p>` : "";
+  return `<p class="bandnow"><i class="banddot ${band.key}"></i>${band.label} <span style="color:var(--label-2);font-weight:500">${range}</span></p>${baby}`;
+}
+
+// pid를 주지 않으면 마지막으로 기록한 구성원(S.sel)이 먼저 골라져 있다.
+export function openRecord(type, pid = S.sel, rec, preset = {}) {
+  const editing = !!rec;
+  if (!editing) { const who = eligible(type); if (!who.some((p) => p.id === pid)) pid = who[0]?.id; }
+  const f = rec ? { ...rec, tags: [...(rec.tags || [])] } : { ...defaults(type, pid), ...preset };
+  const titleOf = () => (S.people[f.pid] ? S.people[f.pid].nick + " · " : "") + TYPES[f.type].label;
+  const redraw = () => { setSheetBody(formHTML(f, editing)); };
+  const reset = (nextType, nextPid) => { // 종류나 사람을 바꾸면 그 사람의 지난 값으로 다시 채운다. 시각은 유지.
+    const at = f.at; Object.keys(f).forEach((k) => delete f[k]); Object.assign(f, defaults(nextType, nextPid), { at });
+    $("#sheet h2").textContent = titleOf(); redraw();
+  };
+
+  openSheet(titleOf(), formHTML(f, editing), (body) => {
     body.oninput = (e) => {
       const t = e.target;
       if (t.dataset.in) {
         f[t.dataset.in] = t.type === "number" || t.type === "range" ? (t.value === "" ? "" : Number(t.value)) : t.value;
-        if (t.dataset.in === "v") $("#tempnum").textContent = Number(f.v).toFixed(1);
+        if (t.dataset.in === "v") { $("#tempnum").textContent = Number(f.v).toFixed(1); $("#bandnow").innerHTML = bandNow(f); }
       }
     };
     body.onchange = (e) => {
@@ -146,14 +174,10 @@ export function openRecord(type, pid, rec, preset = {}) {
     };
     body.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
-      const d = b.dataset;
-      if (d.switch) {
-        if (d.switch === f.type) return;
-        if (d.switch === "sleep" && lastOf(pid, "sleep") && !lastOf(pid, "sleep").end) return openRecord("sleep", pid);
-        const at = f.at; Object.keys(f).forEach((k) => delete f[k]); Object.assign(f, defaults(d.switch, pid), { at });
-        $("#sheet h2").textContent = (person ? person.nick + " · " : "") + TYPES[f.type].label;
-        redraw();
-      }
+      const d = b.dataset, pid = f.pid;
+      if (d.who) { if (d.who !== pid) reset(S.people[d.who]?.types?.[f.type] ? f.type : f.type, d.who); }
+      else if (d.switch) { if (d.switch !== f.type) reset(d.switch, pid); }
+      else if ("wake" in d) { const last = lastOf(pid, "sleep"); if (last && !last.end) openRecord("sleep", pid, { ...last, end: Date.now() }); }
       else if (d.step) { f.v = Math.min(42.5, Math.max(34, round1(Number(f.v) + Number(d.step)))); redraw(); }
       else if (d.set === "dkind") { f.pee = d.val !== "대변"; f.poo = d.val !== "소변"; redraw(); }
       else if (d.set === "kind") { if (ML_KINDS.includes(d.val) !== ML_KINDS.includes(f.kind)) f.amt = ""; f.kind = d.val; redraw(); }
@@ -187,7 +211,9 @@ function submit(f, editing) {
   const med = withMed && S.meds[withMed];
   if (med && !editing) ids.push(saveRecord({ type: "med", pid: f.pid, at: f.at, mid: withMed, name: med.name, dose: med.dose }));
   closeSheet();
-  if (editing) toast("고쳤어요"); else toast(TYPES[f.type].label + (med ? " + " + med.name : "") + " 기록했어요", "되돌리기", () => ids.forEach(deleteRecord));
+  if (!editing && S.sel !== f.pid) setUI({ sel: f.pid }); // 방금 기록한 사람이 다음 기록의 기본값
+  const who = S.people[f.pid]?.nick ? S.people[f.pid].nick + " · " : "";
+  if (editing) toast("고쳤어요"); else toast(who + TYPES[f.type].label + (med ? " + " + med.name : "") + " 기록했어요", "되돌리기", () => ids.forEach(deleteRecord));
 }
 
 function validate(f) {

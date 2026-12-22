@@ -44,3 +44,25 @@ export const KINDS = {
   adult: { label: "어른", types: ["temp", "med", "symptom", "hospital", "growth"] },
 };
 export const EMOJIS = ["🐻", "🐰", "🐱", "🐶", "🦊", "🐼", "🐯", "🐥", "🐳", "🦁", "🐨", "🐹", "🐸", "🦄", "🐢", "🌻"];
+
+// 체온 표시 구간 — 기본값은 미열 37.3℃, 고열 38.0℃. 설정에서 가족이 바꿀 수 있다(meta.t1, meta.t2).
+export function tempBands(meta) {
+  const mild = Number(meta?.t1) || 37.3, high = Number(meta?.t2) || 38.0;
+  return { mild, high: Math.max(high, mild + 0.1) };
+}
+export function tempBand(v, meta) {
+  const b = tempBands(meta);
+  return v >= b.high ? { key: "hot", label: "고열" } : v >= b.mild ? { key: "warm", label: "미열" } : { key: "ok", label: "정상" };
+}
+// 나이 — 태어난 해(by)와 달(bm, 선택)만 저장한다. 날짜는 받지 않는다.
+export function ageMonths(p, now = Date.now()) {
+  if (!p?.by || !p?.bm) return null;
+  const d = new Date(now);
+  return (d.getFullYear() - p.by) * 12 + (d.getMonth() + 1 - p.bm);
+}
+export function ageLabel(p, now = Date.now()) {
+  if (!p?.by) return "";
+  const m = ageMonths(p, now);
+  if (m === null) return Math.max(0, new Date(now).getFullYear() - p.by) + "세";
+  return m < 24 ? Math.max(0, m) + "개월" : Math.floor(m / 12) + "세";
+}

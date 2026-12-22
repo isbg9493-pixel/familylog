@@ -1,9 +1,10 @@
 // 기록이 쌓이면 보여 주는 '한눈에 보기' 문장.
 // 원칙: 기록에서 계산한 사실만 말한다. 진단·용량 같은 의료 판단은 하지 않는다.
-import { recsOf, medsFor } from "./state.js";
+import { recsOf, medsFor, S } from "./state.js";
+import { tempBands } from "./types.js";
 import { DAY, HOUR, startOfDay, fmtDur, fmtShortDay, avg, round1, dayKey } from "./util.js";
 
-const FEVER = 38.0; // 그래프 기준선과 같은 값. 표시용일 뿐 진단 기준이 아니다.
+export const fever = () => tempBands(S.meta).high; // 설정의 '고열' 시작 온도. 그래프 점선과 같은 값
 
 function perDay(list, days, now, valueOf = () => 1, from = 0) {
   // 오늘 포함 days일 치를 날짜별로 더한다. from=1이면 그 앞 기간.
@@ -18,7 +19,7 @@ function perDay(list, days, now, valueOf = () => 1, from = 0) {
 export const dailySeries = perDay;
 
 export function insights(pid, now = Date.now()) {
-  const out = [];
+  const out = [], FEVER = fever();
   const all = recsOf(pid);
   const of = (t) => all.filter((r) => r.type === t);
   const within = (list, ms) => list.filter((r) => r.at >= now - ms && r.at <= now);
@@ -109,4 +110,3 @@ export function insights(pid, now = Date.now()) {
 
   return out;
 }
-export { FEVER };

@@ -5,8 +5,9 @@ import { DAY, HOUR, MIN, startOfDay } from "./util.js";
 export function seedDemo() {
   if (S.mode !== "local") return;
   const now = Date.now(), d0 = startOfDay(now);
-  const baby = savePerson({ nick: "콩이", emoji: "🐥", kind: "baby", order: 1 });
-  const kid = savePerson({ nick: "첫째", emoji: "🐰", kind: "kid", order: 2 });
+  const y = new Date(now).getFullYear(), mo = new Date(now).getMonth() + 1;
+  const baby = savePerson({ nick: "콩이", emoji: "🐥", kind: "baby", order: 1, by: mo > 8 ? y : y - 1, bm: ((mo - 8 + 11) % 12) + 1 });
+  const kid = savePerson({ nick: "첫째", emoji: "🐰", kind: "kid", order: 2, by: y - 5, bm: 3 });
   const dad = savePerson({ nick: "아빠", emoji: "🐻", kind: "adult", order: 3 });
   const fever = saveMed({ name: "해열제", dose: "4ml", pid: baby, daily: false, gapH: 4, fever: true });
   const vita = saveMed({ name: "비타민", dose: "1알", pid: dad, daily: true });

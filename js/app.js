@@ -1,5 +1,5 @@
 // 시작점 — 탭 전환과 화면 그리기만 맡는다.
-import { S, onChange, boot, setUI, typesOf } from "./state.js";
+import { S, onChange, boot, setUI, typesOf, peopleList } from "./state.js";
 import { icon, TYPES } from "./types.js";
 import { openRecord } from "./views/sheet.js";
 import { openPersonEditor } from "./views/settings.js";
@@ -27,9 +27,9 @@ function render() {
 tabbar.onclick = (e) => {
   const b = e.target.closest("[data-tab],[data-fab]"); if (!b) return;
   if (b.dataset.tab) return setUI({ tab: b.dataset.tab });
-  const person = S.people[S.sel];
-  if (!person) return openPersonEditor();
-  openRecord(typesOf(person).filter((t) => TYPES[t])[0] || "temp", S.sel);
+  if (!peopleList().length) return openPersonEditor();
+  const person = S.people[S.sel] || peopleList()[0];
+  openRecord(typesOf(person).filter((t) => TYPES[t])[0] || "temp");
 };
 onChange(render);
 setInterval(() => { if (S.fid && S.loaded && S.tab === "home" && !$("#sheet").classList.contains("open")) render(); }, 30000);

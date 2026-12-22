@@ -1,7 +1,7 @@
 // 설정 — 가족 코드, 함께 쓰는 기기, 구성원, 약 목록, 내보내기
 import { S, peopleList, medList, savePerson, deletePerson, saveMed, deleteMed, saveMeta, removeMember, leave, recs, typesOf } from "../state.js";
 import { formatCode, wipeLocal } from "../backend.js";
-import { TYPES, TYPE_KEYS, KINDS, EMOJIS, icon } from "../types.js";
+import { TYPES, TYPE_KEYS, KINDS, EMOJIS, icon, ageLabel, tempBands } from "../types.js";
 import { esc, randCode, toLocalInput } from "../util.js";
 import { openSheet, setSheetBody, closeSheet, toast } from "./sheet.js";
 import { seedDemo } from "../demo.js";
@@ -14,12 +14,21 @@ export function renderSettings(el) {
   el.innerHTML = `<div class="narrow"><div class="head"><h1>설정</h1></div>
     ${S.mode === "local" ? `<div class="banner">체험 모드예요. 기록이 이 기기에만 저장되고 가족과 공유되지 않아요.</div>` : ""}
     <div class="sec-title" style="padding-top:4px">구성원</div>
-    <div class="card"><div class="rows">${peopleList().map((p) => `<button class="row" data-person="${p.id}"><span class="avatar sm">${esc(p.emoji || "🙂")}</span><span class="main"><span class="t1">${esc(p.nick)}</span><br><span class="t2">${KINDS[p.kind]?.label || ""} · 기록 ${typesOf(p).length}종류</span></span>${chev}</button>`).join("")}
+    <div class="card"><div class="rows">${peopleList().map((p) => `<button class="row" data-person="${p.id}"><span class="avatar sm">${esc(p.emoji || "🙂")}</span><span class="main"><span class="t1">${esc(p.nick)}</span><br><span class="t2">${[KINDS[p.kind]?.label, ageLabel(p), "기록 " + typesOf(p).length + "종류"].filter(Boolean).join(" · ")}</span></span>${chev}</button>`).join("")}
       <button class="row" data-person="" style="color:var(--accent-text);font-weight:600">${icon("plus")}<span class="main">구성원 추가</span></button></div></div>
 
     <div class="sec-title">약 목록</div>
     <div class="card"><div class="rows">${medList().map((m) => `<button class="row" data-med="${m.id}"><span class="main"><span class="t1">${esc(m.name)}${m.dose ? " " + esc(m.dose) : ""}</span><br><span class="t2">${[m.pid && S.people[m.pid] ? esc(S.people[m.pid].nick) : "모두", m.daily ? "매일 먹는 약" : "필요할 때", m.gapH ? "간격 " + m.gapH + "시간" : ""].filter(Boolean).join(" · ")}</span></span>${chev}</button>`).join("")}
       <button class="row" data-med="" style="color:var(--accent-text);font-weight:600">${icon("plus")}<span class="main">약 추가</span></button></div></div>
+
+    <div class="sec-title">체온 표시 기준</div>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label><span class="flabel">미열 시작 (℃)</span><input class="input" type="number" inputmode="decimal" step="0.1" min="36" max="40" data-band="t1" value="${tempBands(S.meta).mild.toFixed(1)}"></label>
+        <label><span class="flabel">고열 시작 (℃)</span><input class="input" type="number" inputmode="decimal" step="0.1" min="36" max="41" data-band="t2" value="${tempBands(S.meta).high.toFixed(1)}"></label>
+      </div>
+      <p class="t2" style="color:var(--label-2);font-size:0.8125rem;margin-top:10px">그보다 낮으면 정상으로 표시해요. 재는 곳과 나이에 따라 기준이 다를 수 있어서 우리 집에 맞게 바꿀 수 있어요. 숫자보다 아이 컨디션이 더 중요해요.</p>
+    </div>
 
     <div class="sec-title">가족 코드</div>
     <div class="card">
@@ -56,7 +65,15 @@ export function renderSettings(el) {
       leave();
     }
   };
-  el.onchange = (e) => { if (e.target.dataset.act === "joinopen") saveMeta({ joinOpen: e.target.checked }); };
+  el.onchange = (e) => {
+    const t = e.target;
+    if (t.dataset.act === "joinopen") saveMeta({ joinOpen: t.checked });
+    if (t.dataset.band) {
+      const cur = tempBands(S.meta), next = { t1: cur.mild, t2: cur.high, [t.dataset.band]: Math.round(Number(t.value) * 10) / 10 };
+      if (!(next.t1 >= 36 && next.t2 <= 41 && next.t1 < next.t2)) { toast("미열 시작이 고열 시작보다 낮아야 해요"); return renderSettings(el); }
+      saveMeta(next); toast("체온 표시 기준을 바꿨어요");
+    }
+  };
 }
 
 // ---------- 구성원 편집 ----------
@@ -67,6 +84,11 @@ export function openPersonEditor(id) {
   const html = () => `
     <label class="field"><span>별명</span><input class="input" data-in="nick" maxlength="12" value="${esc(f.nick)}" placeholder="예: 첫째, 콩이, 아빠"></label>
     <div class="field"><span class="flabel">얼굴</span><div class="chips">${EMOJIS.map((x) => `<button type="button" class="chip" style="padding:0;width:48px;font-size:1.5rem" data-emoji="${x}" aria-pressed="${f.emoji === x}">${x}</button>`).join("")}</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <label class="field"><span>태어난 해 (선택)</span><input class="input" type="number" inputmode="numeric" data-in="by" min="1920" max="2100" value="${esc(f.by || "")}" placeholder="예: 2024"></label>
+      <label class="field"><span>태어난 달 (선택)</span><input class="input" type="number" inputmode="numeric" data-in="bm" min="1" max="12" value="${esc(f.bm || "")}" placeholder="1~12"></label>
+    </div>
+    <p class="note" style="padding-left:0">나이 표시에만 써요. 달까지 넣으면 두 돌 전에는 개월 수로 보여요. 날짜는 받지 않아요.</p>
     <div class="field"><span class="flabel">나이대</span><div class="seg">${Object.entries(KINDS).map(([k, v]) => `<button type="button" data-kind="${k}" aria-pressed="${f.kind === k}">${v.label}</button>`).join("")}</div></div>
     <div class="field"><span class="flabel">홈에 보일 기록</span><div class="chips">${TYPE_KEYS.map((t) => `<button type="button" class="chip" data-type="${t}" aria-pressed="${!!typesNow()[t]}">${TYPES[t].label}</button>`).join("")}</div></div>
     <div class="actions">${old ? `<button type="button" class="btn danger" data-del>삭제</button>` : ""}<button type="button" class="btn primary" data-save>${old ? "저장" : "추가"}</button></div>`;
@@ -80,7 +102,10 @@ export function openPersonEditor(id) {
       else if ("del" in d) { if (confirm(f.nick + "의 기록도 함께 보이지 않게 돼요. 삭제할까요?")) { deletePerson(id); closeSheet(); } return; }
       else if ("save" in d) {
         if (!f.nick.trim()) return toast("별명을 적어 주세요");
-        savePerson({ ...f, id: id || undefined, nick: f.nick.trim(), types: typesNow() }); closeSheet(); return;
+        const by = Number(f.by) || "", bm = Number(f.bm) || "", yNow = new Date().getFullYear();
+        if (by && (by < 1900 || by > yNow)) return toast("태어난 해를 확인해 주세요");
+        if (bm && (bm < 1 || bm > 12)) return toast("태어난 달은 1부터 12까지예요");
+        savePerson({ ...f, id: id || undefined, nick: f.nick.trim(), types: typesNow(), by, bm: by ? bm : "" }); closeSheet(); return;
       } else return;
       setSheetBody(html());
     };

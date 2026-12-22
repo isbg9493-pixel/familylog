@@ -1,6 +1,6 @@
 // 분석 — 쌓인 기록을 문장과 그래프로 보여 준다.
 import { S, setUI, recsOf, medsFor, peopleList } from "../state.js";
-import { insights, dailySeries, FEVER } from "../insights.js";
+import { insights, dailySeries, fever } from "../insights.js";
 import { lineChart, barChart } from "../charts.js";
 import { esc, DAY, HOUR, startOfDay, fmtShortDay, round1 } from "../util.js";
 import { peopleBar, typeChip } from "./common.js";
@@ -17,8 +17,8 @@ function tempChart(pid, now) {
   const feverMeds = new Set(medsFor(pid).filter((m) => m.fever).map((m) => m.id));
   const marks = recsOf(pid, "med").filter((r) => feverMeds.has(r.mid)).map((r) => r.at);
   const xLabels = []; for (let i = 0; i < span; i += span > 7 ? 3 : 1) xLabels.push({ x: xMin + i * DAY + 12 * HOUR, text: fmtShortDay(xMin + i * DAY) });
-  return card("temp", "체온 · 최근 " + span + "일", lineChart({ points: pts, xMin, xMax, yMin, yMax, color: "var(--c-temp)", refY: FEVER, marks, xLabels, label: "체온 그래프" })
-    + `<p class="note" style="padding:6px 0 0">점선은 ${FEVER.toFixed(1)}℃${marks.length ? " · 보라색 세모는 해열제를 먹은 때" : ""}</p>`);
+  return card("temp", "체온 · 최근 " + span + "일", lineChart({ points: pts, xMin, xMax, yMin, yMax, color: "var(--c-temp)", refY: fever(), marks, xLabels, label: "체온 그래프" })
+    + `<p class="note" style="padding:6px 0 0">점선은 고열 기준 ${fever().toFixed(1)}℃${marks.length ? " · 보라색 세모는 해열제를 먹은 때" : ""}</p>`);
 }
 function bars(pid, type, title, valueOf, fmt, filter = () => true) {
   const list = recsOf(pid, type).filter(filter);

@@ -3,7 +3,7 @@ import { S, setUI, peopleList, recsOf, lastOf, typesOf, medsFor, saveRecord, del
 import { TYPES, TYPE_KEYS, icon } from "../types.js";
 import { insights } from "../insights.js";
 import { esc, ago, agoAt, fmtDur, fmtDay, fmtTime, fmtShortDay, startOfDay, DAY, dayKey } from "../util.js";
-import { peopleBar, typeChip, recordRow } from "./common.js";
+import { peopleBar, typeChip, recordRow, bandBadge } from "./common.js";
 import { openRecord, medStatus, toast } from "./sheet.js";
 import { openPersonEditor } from "./settings.js";
 import { setTimelineFilter } from "./timeline.js";
@@ -16,9 +16,9 @@ function stat(type, pid, now) {
   const all = recsOf(pid, type), today = all.filter((r) => r.at >= start), last = all[0];
   const lastAt = last ? "마지막 " + (last.at >= start ? fmtTime(last.at) : fmtShortDay(last.at)) : "아직 기록이 없어요";
   const none = { val: "–", sub: last ? lastAt : "아직 기록이 없어요", none: true };
-  if (type === "temp") return last ? { val: Number(last.v).toFixed(1) + "℃", sub: ago(last.at, now) + " 측정" + (today.length > 1 ? " · 오늘 " + today.length + "번" : "") } : none;
+  if (type === "temp") return last ? { val: Number(last.v).toFixed(1) + "℃" + bandBadge(last.v), sub: ago(last.at, now) + " 측정" + (today.length > 1 ? " · 오늘 " + today.length + "번" : "") } : none;
   if (type === "sleep") {
-    if (last && !last.end) return { val: "자는 중", sub: fmtDur(now - last.at) + "째" };
+    if (last && !last.end) return { val: "자는 중", sub: fmtDur(now - last.at) + "째 · 눌러서 일어남 기록" };
     const done = all.filter((r) => r.end && r.end >= start);
     return done.length ? { val: fmtDur(done.reduce((a, r) => a + (r.end - r.at), 0)), sub: done.length + "번 · " + fmtTime(done[0].end) + "에 일어남" } : none;
   }
@@ -69,10 +69,11 @@ export function renderHome(el) {
     return;
   }
   const pid = S.sel, person = S.people[pid];
-  const types = TYPE_KEYS.filter((t) => person.types?.[t]);
+  // 간편 기록은 가족 공통: 누구 기록인지는 입력 시트에서 고른다.
+  const types = TYPE_KEYS.filter((t) => list.some((p) => p.types?.[t]));
   const quick = types.map((t) => {
-    const last = lastOf(pid, t), awake = t === "sleep" && last && !last.end;
-    return `<button class="qtile" data-type="${t}" style="--c:var(--c-${t})" aria-label="${TYPES[t].verb}">${icon(t)}<span class="ql">${awake ? "일어남" : TYPES[t].label}</span><span class="qs">${last ? (awake ? fmtDur(now - last.at) + "째 자는 중" : ago(t === "sleep" ? last.end : last.at, now)) : "기록 없음"}</span></button>`;
+    const last = recs().find((r) => r.type === t && S.people[r.pid] && r.at <= now);
+    return `<button class="qtile" data-type="${t}" style="--c:var(--c-${t})" aria-label="${TYPES[t].verb}">${icon(t)}<span class="ql">${TYPES[t].label}</span><span class="qs">${last ? esc(S.people[last.pid].nick) + "<br>" + ago(last.at, now) : "기록 없음"}</span></button>`;
   }).join("");
   const stats = STAT_TYPES.filter((t) => person.types?.[t]).map((t) => {
     const v = stat(t, pid, now);
@@ -86,7 +87,7 @@ export function renderHome(el) {
       ${top ? `<div class="notebar">${typeChip(top.type)}<span>${esc(person.nick)} · ${esc(top.t1)}</span></div>` : ""}
       <div class="sec-title" style="padding-top:${top ? 14 : 4}px">간편 기록</div>
       <div class="quick">${quick}</div>
-      <div class="sec-title">오늘 현황</div>
+      <div class="sec-title">${esc(person.nick)}의 오늘</div>
       <div class="card" style="padding:12px 16px 10px;margin-bottom:8px">${ribbon(pid, now)}</div>
       <div class="stats">${stats}</div>
       ${medCard(pid, now)}
@@ -102,9 +103,13 @@ export function renderHome(el) {
     if (d.person) setUI({ sel: d.person });
     else if ("addperson" in d) openPersonEditor();
     else if (d.goto) { setTimelineFilter("all", "all"); setUI({ tab: d.goto }); }
-    else if (d.stat) { setTimelineFilter(pid, d.stat); setUI({ tab: "timeline" }); }
+    else if (d.stat) {
+      const asleep = d.stat === "sleep" && lastOf(pid, "sleep");
+      if (asleep && !asleep.end) return openRecord("sleep", pid, { ...asleep, end: Date.now() }); // 자는 중이면 바로 '일어남'
+      setTimelineFilter(pid, d.stat); setUI({ tab: "timeline" });
+    }
     else if (d.rec) { const r = recs().find((x) => x.id === d.rec); if (r) openRecord(r.type, r.pid, r); }
-    else if (d.type) openRecord(d.type, pid);
+    else if (d.type) openRecord(d.type);
     else if (d.medrec) { const m = S.meds[d.medrec]; openRecord("med", pid, null, { mid: d.medrec, name: m.name, dose: m.dose || "" }); }
     else if (d.daily) {
       const m = S.meds[d.daily];
