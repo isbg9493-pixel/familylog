@@ -82,7 +82,8 @@ export function saveRecord(rec) {
   be.save(S.fid, "records/" + id, full).catch(console.error);
   const woke = !isNew && full.type === "sleep" && before && !before.end && !!full.end;
   if (full.type === "meal" || full.type === "med") later(() => resched(full.pid));
-  if (isNew || woke) notifyRecord(full, woke); // 새 기록과 '일어남'만 알린다. 고치기·삭제는 알리지 않는다.
+  const fed = !isNew && full.type === "meal" && before && !before.end && !Number(before.amt) && before.unit === "ml" && (!!full.end || Number(full.amt) > 0); // 먹는 중 → 다 먹음
+  if (isNew || woke || fed) notifyRecord(full, woke || fed); // 새 기록, '일어남', '다 먹음'만 알린다. 그 밖의 고치기·삭제는 알리지 않는다.
   return id;
 }
 export function deleteRecord(id) {

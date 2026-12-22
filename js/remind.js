@@ -15,7 +15,7 @@ function post(body) {
   // 응답은 읽지 못한다(no-cors). 값은 주소가 아니라 본문에 담는다.
   return fetch(S.meta.gasUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ ...body, token: S.meta.tgToken, chat: S.meta.tgChat }) }).then(() => true, () => false);
 }
-function setJob(key, at, text) { if (sent.get(key) === at) return; sent.set(key, at); post({ action: "set", key, at, text }); }
+function setJob(key, at, text) { const sig = at + "|" + text; if (sent.get(key) === sig) return; sent.set(key, sig); post({ action: "set", key, at, text }); }
 function cancelJob(key) { if (sent.get(key) === 0) return; sent.set(key, 0); post({ action: "cancel", key }); }
 const plain = (h) => String(h).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 

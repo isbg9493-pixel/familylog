@@ -2,7 +2,7 @@
 import { setUI, peopleList, lastOf, recsOf } from "../state.js";
 import { TYPES, icon, ageLabel } from "../types.js";
 import { nextFeedAt, remindReady } from "../remind.js";
-import { quickMeal, quickDiaper, quickSleep } from "../quick.js";
+import { quickMeal, quickDiaper, quickSleep, isBaby, feedingOf, startFeed, finishFeed } from "../quick.js";
 import { esc, ago, fmtDur, fmtTime, fmtDay } from "../util.js";
 import { openRecord } from "./sheet.js";
 
@@ -25,7 +25,10 @@ export function renderBoard(el) {
     const next = remindReady() ? nextFeedAt(p.id, now) : 0;
     const btn = (act, type, title, sub, extra = "") => `<button class="bbtn ${extra}" data-act="${act}" data-pid="${p.id}" style="--c:var(--c-${type})">${icon(type)}<span class="bt">${title}</span><span class="bs">${sub}</span></button>`;
     let h = `<section class="bcard"><h2><span class="em">${esc(p.emoji || "🙂")}</span>${esc(p.nick)}${ageLabel(p) ? `<small>${ageLabel(p)}</small>` : ""}</h2>`;
-    if (p.types?.meal) h += btn("meal", "meal", meal ? TYPES.meal.summary(meal) : "식사 기록", (meal ? ago(meal.at, now) : "기록 없음") + (next ? " · 다음 알림 " + fmtTime(next) : "")) + `<button class="blink" data-act="mealedit" data-pid="${p.id}">양 바꿔서 기록</button>`;
+    const feed = isBaby(p.id) ? feedingOf(p.id) : null;
+    if (p.types?.meal) h += (isBaby(p.id)
+      ? (feed ? btn("meal", "meal", "다 먹었어요", fmtDur(now - feed.at) + "째 먹는 중 · 눌러서 양 입력", "on") : btn("meal", "meal", "수유 시작", (meal ? TYPES.meal.summary(meal) + " · " + ago(meal.at, now) : "기록 없음") + (next ? " · 다음 알림 " + fmtTime(next) : "")))
+      : btn("meal", "meal", meal ? TYPES.meal.summary(meal) : "식사 기록", (meal ? ago(meal.at, now) : "기록 없음") + (next ? " · 다음 알림 " + fmtTime(next) : ""))) + `<button class="blink" data-act="mealedit" data-pid="${p.id}">${isBaby(p.id) ? "직접 입력" : "양 바꿔서 기록"}</button>`;
     if (p.types?.diaper) h += `<div class="brow">${btn("pee", "diaper", "소변", lastPee ? ago(lastPee.at, now) : "기록 없음")}${btn("poo", "diaper", "대변", lastPoo ? ago(lastPoo.at, now) : "기록 없음")}</div>`;
     if (p.types?.sleep) h += btn("sleep", "sleep", asleep ? "일어났어요" : "잠들었어요", asleep ? fmtDur(now - sl.at) + "째 자는 중" : sl ? ago(sl.end, now) + "에 일어남" : "기록 없음", asleep ? "on" : "");
     return h + `</section>`;
@@ -38,7 +41,7 @@ export function renderBoard(el) {
     const t = e.target.closest("[data-act]"); if (!t) return;
     const { act, pid } = t.dataset;
     if (act === "exit") { keepAwake(false); setUI({ tab: "home" }); }
-    else if (act === "meal") quickMeal(pid);
+    else if (act === "meal") { if (isBaby(pid)) { feedingOf(pid) ? finishFeed(pid) : startFeed(pid); } else quickMeal(pid); }
     else if (act === "mealedit") openRecord("meal", pid);
     else if (act === "pee" || act === "poo") quickDiaper(pid, act);
     else if (act === "sleep") quickSleep(pid);

@@ -3,7 +3,7 @@ import { S, setUI, peopleList, recsOf, lastOf, medsFor, saveRecord, deleteRecord
 import { TYPES, icon, orderedTypes, ageLabel } from "../types.js";
 import { insights } from "../insights.js";
 import { nextFeedAt, remindReady } from "../remind.js";
-import { quickFor, QUICK_TYPES } from "../quick.js";
+import { quickFor, QUICK_TYPES, isBaby, feedingOf, startFeed, finishFeed } from "../quick.js";
 import { esc, ago, agoAt, fmtDur, fmtDay, fmtTime, fmtShortDay, startOfDay, DAY, HOUR, dayKey } from "../util.js";
 import { peopleBar, typeChip, recordRow, bandBadge } from "./common.js";
 import { openRecord, medStatus, toast } from "./sheet.js";
@@ -105,10 +105,13 @@ export function renderHome(el) {
   const pid = S.sel, person = S.people[pid];
   if (lastShown !== pid) showAll = false;
   // 간편 기록은 지금 탭의 구성원 설정(아기·어린이·어른)과 정해 둔 순서를 따른다.
-  const types = orderedTypes(person);
+  const types = orderedTypes(person), baby = isBaby(pid);
   const quick = types.map((t) => {
     const last = lastOf(pid, t), asleep = t === "sleep" && last && !last.end;
-    return `<button class="qtile" data-type="${t}" style="--c:var(--c-${t})" aria-label="${asleep ? "일어남 기록" : TYPES[t].verb}">${icon(t)}<span class="ql">${asleep ? "일어남" : TYPES[t].label}</span><span class="qs">${last ? (asleep ? fmtDur(now - last.at) + "째 자는 중" : ago(t === "sleep" ? last.end : last.at, now)) : "기록 없음"}</span></button>`;
+    const feed = t === "meal" && baby ? feedingOf(pid) : null;
+    const label = asleep ? "일어남" : feed ? "다 먹음" : t === "meal" && baby ? "수유 시작" : TYPES[t].label;
+    const sub = !last ? "기록 없음" : asleep ? fmtDur(now - last.at) + "째 자는 중" : feed ? fmtDur(now - feed.at) + "째 먹는 중" : ago(t === "sleep" ? last.end : last.at, now);
+    return `<button class="qtile${asleep || feed ? " on" : ""}" data-type="${t}" style="--c:var(--c-${t})" aria-label="${asleep ? "일어남 기록" : feed ? "다 먹음 기록" : TYPES[t].verb}">${icon(t)}<span class="ql">${label}</span><span class="qs">${sub}</span></button>`;
   }).join("");
   const stats = STAT_TYPES.filter((t) => person.types?.[t]).map((t) => {
     const v = stat(t, pid, now);
@@ -128,7 +131,7 @@ export function renderHome(el) {
   lastShown = pid;
   el.innerHTML = head + peopleBar(false, S.sel, true) + `<div class="cols ${moved ? "tabin" : ""}" style="--dx:${dx}"><div>
       ${top ? `<div class="notebar">${typeChip(top.type)}<span>${esc(person.nick)} · ${esc(top.t1)}</span></div>` : ""}
-      <div class="sec-title" style="padding-top:${top ? 14 : 4}px">간편 기록${hasQuick ? `<small class="hint">길게 누르면 지난번처럼 바로 기록</small>` : ""}</div>
+      <div class="sec-title" style="padding-top:${top ? 14 : 4}px">간편 기록${hasQuick ? `<small class="hint">${baby && person.types?.meal ? "수유는 누르면 바로 시작 · 길게 누르면 직접 입력" : "길게 누르면 지난번처럼 바로 기록"}</small>` : ""}</div>
       <div class="quick">${quick}</div>
       <div class="sec-title" style="display:flex;justify-content:space-between;align-items:center"><button data-fold class="foldbtn" aria-expanded="${!fold}">${esc(person.nick)}의 오늘 <span class="${fold ? "" : "open"}">${icon("chev")}</span></button><button class="link" data-goto="summary" style="color:var(--accent-text);font-size:0.9375rem;font-weight:600;min-height:44px;margin:-12px 0">병원용 요약</button></div>
       ${fold ? "" : `<div class="card" style="padding:12px 16px 10px;margin-bottom:8px">${ribbon(pid, now)}</div><div class="stats">${stats}</div>`}
@@ -162,6 +165,7 @@ export function renderHome(el) {
       if (pressed) { pressed = false; return; } // 길게 눌러 이미 기록했으면 입력창을 열지 않는다
       const asleep = d.type === "sleep" && lastOf(pid, "sleep");
       if (asleep && !asleep.end) return openRecord("sleep", pid, { ...asleep, end: Date.now() });
+      if (d.type === "meal" && baby) return feedingOf(pid) ? finishFeed(pid) : startFeed(pid); // 아기 수유: 누르면 0ml로 시작, 다시 누르면 양·끝난 시각 입력
       openRecord(d.type, pid);
     }
     else if (d.medrec) { const m = S.meds[d.medrec]; openRecord("med", pid, null, { mid: d.medrec, name: m.name, dose: m.dose || "" }); }
@@ -178,7 +182,11 @@ export function renderHome(el) {
   el.onpointerdown = (e) => {
     const t = e.target.closest(".qtile"); cancel(); pressed = false;
     if (!t || !QUICK_TYPES.includes(t.dataset.type)) return;
-    press = setTimeout(() => { pressed = true; navigator.vibrate?.(12); quickFor(t.dataset.type, pid); }, 550);
+    press = setTimeout(() => {
+      pressed = true; navigator.vibrate?.(12);
+      if (t.dataset.type === "meal" && baby) openRecord("meal", pid); // 아기 수유는 반대로: 길게 누르면 직접 입력
+      else quickFor(t.dataset.type, pid);
+    }, 550);
   };
   el.onpointerup = el.onpointercancel = el.onpointerleave = cancel;
   el.onpointermove = (e) => { if (press && (Math.abs(e.movementX) > 6 || Math.abs(e.movementY) > 6)) cancel(); };

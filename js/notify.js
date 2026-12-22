@@ -49,9 +49,14 @@ export function recordText(r, woke = false) {
   if (r.type === "temp") what += " (" + tempBand(Number(r.v), S.meta).label + ")";
   if (r.type === "sleep") what = woke ? "일어났어요 (" + fmtDur(r.end - r.at) + " 잤어요)" : r.end ? "수면 " + fmtDur(r.end - r.at) : "잠들었어요";
   if (r.type === "hospital") what = "병원 다녀옴";
-  const lines = [(EMOJI[r.type] || "📝") + " " + who + " · " + what];
+  if (r.type === "meal") {
+    const k = r.kind || "식사", amt = r.amt ? " " + r.amt + (r.unit || "") : "";
+    if (r.unit === "ml" && !Number(r.amt) && !r.end) what = k + " 먹기 시작";
+    else if (woke) what = k + amt + " 다 먹었어요" + (r.end - r.at >= 60000 ? " (" + fmtDur(r.end - r.at) + ")" : "");
+  }
+  const lines = [(r.type === "meal" && r.unit === "ml" ? "🍼" : EMOJI[r.type] || "📝") + " " + who + " · " + what];
   if (r.memo) lines.push("메모: " + r.memo);
-  lines.push((r.byNick || "가족") + " 기록 · " + fmtTime(woke ? r.end : r.at));
+  lines.push((r.byNick || "가족") + " 기록 · " + fmtTime(woke && r.end ? r.end : r.at));
   return lines.join("\n");
 }
 

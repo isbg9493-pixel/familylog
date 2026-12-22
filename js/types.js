@@ -25,6 +25,9 @@ const P = {
 };
 export const icon = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`;
 
+// 먹는 중: ml로 재는 식사인데 양이 0이고 끝난 시각이 없고, 시작한 지 2시간이 안 된 기록
+export const FEED_OPEN_MS = 2 * 3600000;
+export const isFeeding = (r, now = Date.now()) => !!r && r.type !== undefined && r.unit === "ml" && !Number(r.amt) && !r.end && now - r.at < FEED_OPEN_MS && (r.type === "meal");
 export const MEAL_KINDS = ["분유", "모유", "이유식", "밥", "간식", "물"];
 export const SYMPTOMS = ["기침", "콧물", "구토", "설사", "발진", "두통", "복통", "목 아픔", "기운 없음"];
 
@@ -32,7 +35,12 @@ export const SYMPTOMS = ["기침", "콧물", "구토", "설사", "발진", "두�
 export const TYPES = {
   temp: { label: "체온", verb: "체온 기록", summary: (r) => Number(r.v).toFixed(1) + "℃" + (r.site ? " · " + esc(r.site) : "") },
   med: { label: "복약", verb: "약 기록", summary: (r) => esc(r.name || "약") + (r.dose ? " " + esc(r.dose) : "") },
-  meal: { label: "식사", verb: "식사 기록", summary: (r) => esc(r.kind || "식사") + (r.amt ? " " + esc(r.amt) + (r.unit || "") : "") },
+  meal: { label: "식사", verb: "식사 기록", summary: (r) => {
+    const k = esc(r.kind || "식사");
+    if (isFeeding(r)) return k + " 먹는 중";                      // 시작만 누르고 아직 양을 안 넣은 수유
+    if (r.unit === "ml" && !Number(r.amt)) return k + (r.end ? "" : " · 양 안 적음") + (r.end - r.at >= 60000 ? " · " + fmtDur(r.end - r.at) : "");
+    return k + (r.amt ? " " + esc(r.amt) + (r.unit || "") : "") + (r.end - r.at >= 60000 ? " · " + fmtDur(r.end - r.at) : "");
+  } },
   diaper: { label: "기저귀", verb: "기저귀 기록", summary: (r) => (r.pee && r.poo ? "소변 + 대변" : r.poo ? "대변" : "소변") + (r.state && r.poo ? " · " + esc(r.state) : "") },
   sleep: { label: "수면", verb: "수면 기록", summary: (r) => (r.end ? fmtDur(r.end - r.at) + " 잤어요" : "자는 중") },
   symptom: { label: "증상", verb: "증상 기록", summary: (r) => (r.tags || []).map(esc).join(", ") || "증상 메모" },

@@ -1,15 +1,26 @@
 // 한 번에 기록하기 — 길게 누르기(홈)와 보드 모드에서 쓴다. 입력창 없이 '지난번과 같게' 저장한다.
-import { S, lastOf, saveRecord, deleteRecord, setUI } from "./state.js";
-import { TYPES } from "./types.js";
+import { S, lastOf, recsOf, saveRecord, deleteRecord, setUI } from "./state.js";
+import { TYPES, isFeeding } from "./types.js";
 import { toast, openRecord } from "./views/sheet.js";
 import { fmtDur } from "./util.js";
 
 const flash = (id) => { setUI({ flash: id }); setTimeout(() => { if (S.flash === id) setUI({ flash: null }); }, 2600); };
 const nick = (pid) => S.people[pid]?.nick || "";
 
+// 아기 수유: 누르면 0ml로 먼저 기록(먹기 시작). 다 먹으면 그 기록을 열어 양과 끝난 시각을 넣는다.
+export const isBaby = (pid) => S.people[pid]?.kind === "baby";
+export const feedingOf = (pid) => { const r = lastOf(pid, "meal"); return isFeeding(r) ? r : null; };
+export function startFeed(pid) {
+  const kind = recsOf(pid, "meal").find((r) => r.unit === "ml")?.kind || "분유";
+  const id = saveRecord({ type: "meal", pid, at: Date.now(), kind, amt: 0, unit: "ml" });
+  flash(id);
+  toast(nick(pid) + " · " + kind + " 먹기 시작", "되돌리기", () => deleteRecord(id));
+}
+export const finishFeed = (pid) => { const r = feedingOf(pid); if (r) openRecord("meal", pid, { ...r, end: Date.now(), amt: "" }); };
+
 // 식사: 지난번과 같은 종류·양. 지난 기록이 없으면 입력창을 연다.
 export function quickMeal(pid) {
-  const last = lastOf(pid, "meal");
+  const last = recsOf(pid, "meal").find((r) => r.unit !== "ml" || Number(r.amt) > 0);
   if (!last) return openRecord("meal", pid);
   const id = saveRecord({ type: "meal", pid, at: Date.now(), kind: last.kind, amt: last.amt, unit: last.unit });
   flash(id);
