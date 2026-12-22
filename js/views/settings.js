@@ -5,7 +5,7 @@ import { TYPES, TYPE_KEYS, KINDS, EMOJIS, icon, ageLabel, tempBands } from "../t
 import { esc, randCode, toLocalInput } from "../util.js";
 import { openSheet, setSheetBody, closeSheet, toast } from "./sheet.js";
 import { seedDemo } from "../demo.js";
-import { tgSend, tgFindChats, tgTypeOn } from "../notify.js";
+import { tgSend, tgFindChats, tgTypeOn, cleanToken } from "../notify.js";
 
 const chev = icon("chev", "chev");
 
@@ -81,8 +81,10 @@ export function renderSettings(el) {
     else if (d.tgtype) saveMeta({ tgTypes: { ...(S.meta?.tgTypes || {}), [d.tgtype]: !tgTypeOn(d.tgtype) } });
     else if (d.tgpick) { saveMeta({ tgChat: d.tgpick }); toast("가족방을 골랐어요"); }
     else if (d.act === "tgfind") {
-      const token = (S.meta?.tgToken || "").trim(), box = document.getElementById("tgchats");
-      if (!token) return toast("봇 토큰을 먼저 넣어 주세요");
+      const box = document.getElementById("tgchats");
+      const token = cleanToken(el.querySelector("[data-tg=tgToken]")?.value || S.meta?.tgToken);
+      if (!token) return toast("토큰 형식이 아니에요. 숫자:긴 글자 모양인지 확인해 주세요");
+      if (token !== S.meta?.tgToken) saveMeta({ tgToken: token });
       box.innerHTML = `<p class="note" style="padding-left:0">찾는 중이에요…</p>`;
       tgFindChats(token).then((chats) => {
         box.innerHTML = chats.length
@@ -105,7 +107,11 @@ export function renderSettings(el) {
   el.onchange = (e) => {
     const t = e.target;
     if (t.dataset.act === "joinopen") saveMeta({ joinOpen: t.checked });
-    if (t.dataset.tg) saveMeta({ [t.dataset.tg]: t.value.trim() });
+    if (t.dataset.tg === "tgToken") {
+      const token = cleanToken(t.value);
+      if (t.value.trim() && !token) { toast("토큰 형식이 아니에요. 숫자:긴 글자 모양인지 확인해 주세요"); return; }
+      saveMeta({ tgToken: token });
+    } else if (t.dataset.tg) saveMeta({ [t.dataset.tg]: t.value.trim() });
     if (t.dataset.act === "tgon") {
       if (t.checked && !(S.meta?.tgToken && S.meta?.tgChat)) { toast("봇 토큰과 방 번호를 먼저 넣어 주세요"); t.checked = false; return; }
       saveMeta({ tgOn: t.checked });
