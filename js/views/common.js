@@ -3,11 +3,12 @@ import { S, peopleList } from "../state.js";
 import { TYPES, icon, ageLabel, tempBand } from "../types.js";
 import { esc, fmtTime } from "../util.js";
 
+// 맨 위 가족 탭 — 누르면 아래 내용이 그 사람 것으로 바뀐다.
 export function peopleBar(extraAll = false, selected = S.sel, withAdd = false) {
   const list = peopleList();
   if (!list.length) return "";
-  const all = extraAll ? `<button class="person" data-person="all" aria-pressed="${selected === "all"}"><span class="avatar">👪</span>모두</button>` : "";
-  return `<div class="people" role="group" aria-label="가족 구성원">${all}${list.map((p) => `<button class="person" data-person="${p.id}" aria-pressed="${p.id === selected}"><span class="avatar">${esc(p.emoji || "🙂")}</span>${esc(p.nick)}${ageLabel(p) ? `<small>${ageLabel(p)}</small>` : ""}</button>`).join("")}${withAdd ? `<button class="person add" data-addperson><span class="avatar">${icon("plus")}</span>추가</button>` : ""}</div>`;
+  const tab = (id, emoji, nick, age) => `<button class="ptab" role="tab" data-person="${id}" aria-selected="${id === selected}"><span class="em">${emoji}</span><span class="pn">${nick}${age ? `<small>${age}</small>` : ""}</span></button>`;
+  return `<div class="ptabs" role="tablist" aria-label="가족 구성원">${extraAll ? tab("all", "👪", "모두", "") : ""}${list.map((p) => tab(p.id, esc(p.emoji || "🙂"), esc(p.nick), ageLabel(p))).join("")}${withAdd ? `<button class="ptab add" data-addperson aria-label="구성원 추가">${icon("plus")}</button>` : ""}</div>`;
 }
 export function bandBadge(v) { const b = tempBand(Number(v), S.meta); return `<span class="badge"><i class="banddot ${b.key}"></i>${b.label}</span>`; }
 export const typeChip = (type, sm = true) => `<span class="chip-ic ${sm ? "sm" : ""}" style="--c:var(--c-${type})">${icon(type)}</span>`;

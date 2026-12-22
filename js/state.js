@@ -14,6 +14,8 @@ const listeners = new Set();
 let sorted = null, unwatch = null;
 
 export const onChange = (fn) => listeners.add(fn);
+const remoteListeners = new Set();
+export const onRemoteRecords = (fn) => remoteListeners.add(fn);
 const emit = () => listeners.forEach((fn) => fn());
 export function setUI(patch) { Object.assign(S, patch); if (patch.sel) persist(); emit(); }
 
@@ -32,6 +34,10 @@ export function enter(fid, sel = null) {
   unwatch?.();
   const need = new Set(["meta", "members", "people", "meds", "records"]);
   unwatch = be.watchFamily(fid, (part) => {
+    if (part.records && S.loaded) { // 다른 기기에서 새로 들어온 기록을 알려 준다
+      const fresh = Object.entries(part.records).filter(([id, r]) => !S.records[id] && r.by && r.by !== S.uid).map(([id, r]) => ({ id, ...r }));
+      if (fresh.length && fresh.length <= 3) remoteListeners.forEach((fn) => fn(fresh));
+    }
     Object.assign(S, part);
     if (part.records) sorted = null;
     Object.keys(part).forEach((k) => need.delete(k));

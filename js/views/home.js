@@ -59,6 +59,8 @@ function medCard(pid, now) {
   return rows.trim() ? `<div class="sec-title">약</div><div class="card"><div class="rows">${rows}</div></div>` : "";
 }
 
+let lastShown = null, touch = null;
+
 export function renderHome(el) {
   const now = Date.now();
   const list = peopleList();
@@ -69,11 +71,11 @@ export function renderHome(el) {
     return;
   }
   const pid = S.sel, person = S.people[pid];
-  // 간편 기록은 가족 공통: 누구 기록인지는 입력 시트에서 고른다.
-  const types = TYPE_KEYS.filter((t) => list.some((p) => p.types?.[t]));
+  // 간편 기록은 지금 탭의 구성원 설정(아기·어린이·어른)에 맞는 종류만 보인다.
+  const types = TYPE_KEYS.filter((t) => person.types?.[t]);
   const quick = types.map((t) => {
-    const last = recs().find((r) => r.type === t && S.people[r.pid] && r.at <= now);
-    return `<button class="qtile" data-type="${t}" style="--c:var(--c-${t})" aria-label="${TYPES[t].verb}">${icon(t)}<span class="ql">${TYPES[t].label}</span><span class="qs">${last ? esc(S.people[last.pid].nick) + "<br>" + ago(last.at, now) : "기록 없음"}</span></button>`;
+    const last = lastOf(pid, t), asleep = t === "sleep" && last && !last.end;
+    return `<button class="qtile" data-type="${t}" style="--c:var(--c-${t})" aria-label="${asleep ? "일어남 기록" : TYPES[t].verb}">${icon(t)}<span class="ql">${asleep ? "일어남" : TYPES[t].label}</span><span class="qs">${last ? (asleep ? fmtDur(now - last.at) + "째 자는 중" : ago(t === "sleep" ? last.end : last.at, now)) : "기록 없음"}</span></button>`;
   }).join("");
   const stats = STAT_TYPES.filter((t) => person.types?.[t]).map((t) => {
     const v = stat(t, pid, now);
@@ -83,7 +85,10 @@ export function renderHome(el) {
   const top = insights(pid, now)[0];
   const todayList = today.length ? `<div class="rows">${today.slice(0, 40).map((r) => recordRow(r)).join("")}</div>` : `<div class="empty">오늘은 아직 기록이 없어요.<br>간편 기록을 눌러 바로 남겨 보세요.</div>`;
 
-  el.innerHTML = head + peopleBar(false, S.sel, true) + `<div class="cols"><div>
+  const order = list.map((p) => p.id), moved = lastShown && lastShown !== pid;
+  const dx = moved ? (order.indexOf(pid) > order.indexOf(lastShown) ? "18px" : "-18px") : "0";
+  lastShown = pid;
+  el.innerHTML = head + peopleBar(false, S.sel, true) + `<div class="cols ${moved ? "tabin" : ""}" style="--dx:${dx}"><div>
       ${top ? `<div class="notebar">${typeChip(top.type)}<span>${esc(person.nick)} · ${esc(top.t1)}</span></div>` : ""}
       <div class="sec-title" style="padding-top:${top ? 14 : 4}px">간편 기록</div>
       <div class="quick">${quick}</div>
@@ -109,7 +114,11 @@ export function renderHome(el) {
       setTimelineFilter(pid, d.stat); setUI({ tab: "timeline" });
     }
     else if (d.rec) { const r = recs().find((x) => x.id === d.rec); if (r) openRecord(r.type, r.pid, r); }
-    else if (d.type) openRecord(d.type);
+    else if (d.type) {
+      const asleep = d.type === "sleep" && lastOf(pid, "sleep");
+      if (asleep && !asleep.end) return openRecord("sleep", pid, { ...asleep, end: Date.now() });
+      openRecord(d.type, pid);
+    }
     else if (d.medrec) { const m = S.meds[d.medrec]; openRecord("med", pid, null, { mid: d.medrec, name: m.name, dose: m.dose || "" }); }
     else if (d.daily) {
       const m = S.meds[d.daily];
@@ -118,5 +127,14 @@ export function renderHome(el) {
       const id = saveRecord({ type: "med", pid, at: Date.now(), mid: d.daily, name: m.name, dose: m.dose });
       toast(m.name + " 먹었어요", "되돌리기", () => deleteRecord(id));
     }
+  };
+  // 옆으로 밀어서 가족 탭 넘기기 (탭 줄·하루 띠 위에서는 동작하지 않게)
+  el.ontouchstart = (e) => { touch = e.target.closest(".ptabs,.ribbon") ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
+  el.ontouchend = (e) => {
+    if (!touch) return;
+    const dx2 = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y; touch = null;
+    if (Math.abs(dx2) < 70 || Math.abs(dy) > 40) return;
+    const next = order[order.indexOf(pid) + (dx2 < 0 ? 1 : -1)];
+    if (next) setUI({ sel: next });
   };
 }

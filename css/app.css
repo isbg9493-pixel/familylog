@@ -216,3 +216,18 @@ input[type="range"] { width: 100%; height: 44px; accent-color: var(--accent); ma
 .who .chip .em { font-size: 1.375rem; }
 .who .chip small { font-size: 0.75rem; opacity: 0.75; font-weight: 500; }
 .person small { font-size: 0.6875rem; color: var(--label-2); font-weight: 500; margin-top: -3px; }
+
+/* ---------- 가족 탭 ---------- */
+.ptabs { display: flex; gap: 4px; padding: 4px; margin: 0 0 14px; background: var(--fill-2); border-radius: 18px; overflow-x: auto; scrollbar-width: none; }
+.ptabs::-webkit-scrollbar { display: none; }
+.ptab { flex: 1 0 auto; min-width: 84px; min-height: 56px; padding: 6px 12px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--label-2); font-size: 0.9375rem; font-weight: 600; transition: background 0.2s, color 0.2s; }
+.ptab .em { font-size: 1.625rem; line-height: 1; filter: grayscale(0.5); opacity: 0.75; transition: filter 0.2s, opacity 0.2s; }
+.ptab .pn { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; white-space: nowrap; }
+.ptab small { font-size: 0.6875rem; font-weight: 500; color: var(--label-2); }
+.ptab[aria-selected="true"] { background: var(--card); color: var(--label); font-weight: 700; box-shadow: 0 1px 4px rgba(120, 70, 40, 0.16), inset 0 -3px 0 var(--accent-bright); }
+.ptab[aria-selected="true"] .em { filter: none; opacity: 1; }
+.ptab.add { flex: 0 0 48px; min-width: 48px; padding: 0; }
+.ptab.add svg { width: 20px; height: 20px; }
+@keyframes tabin { from { opacity: 0; transform: translateX(var(--dx, 0)); } to { opacity: 1; transform: none; } }
+.tabin { animation: tabin 0.22s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .tabin { animation: none; } }

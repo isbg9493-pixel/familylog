@@ -1,7 +1,7 @@
 // 시작점 — 탭 전환과 화면 그리기만 맡는다.
-import { S, onChange, boot, setUI, typesOf, peopleList } from "./state.js";
+import { S, onChange, onRemoteRecords, boot, setUI, typesOf, peopleList } from "./state.js";
 import { icon, TYPES } from "./types.js";
-import { openRecord } from "./views/sheet.js";
+import { openRecord, toast } from "./views/sheet.js";
 import { openPersonEditor } from "./views/settings.js";
 import { $ } from "./util.js";
 import { renderHome } from "./views/home.js";
@@ -20,7 +20,7 @@ function render() {
   tabbar.classList.remove("hidden");
   const tabBtn = ([k, label, ic]) => `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${icon(ic)}${label}</button>`;
   tabbar.innerHTML = TABS.slice(0, 2).map(tabBtn).join("") + `<button class="fab" data-fab aria-label="기록하기"><span>${icon("plus")}</span>기록</button>` + TABS.slice(2).map(tabBtn).join("");
-  view.onclick = view.onchange = null;
+  view.onclick = view.onchange = view.ontouchstart = view.ontouchend = null;
   TABS.find(([k]) => k === S.tab)[3](view);
   if (lastTab !== S.tab) { window.scrollTo(0, 0); lastTab = S.tab; }
 }
@@ -32,6 +32,12 @@ tabbar.onclick = (e) => {
   openRecord(typesOf(person).filter((t) => TYPES[t])[0] || "temp");
 };
 onChange(render);
+// 앱이 열려 있을 때 가족이 기록하면 알림 띠로 알려 준다
+onRemoteRecords((list) => {
+  const r = list[0], who = S.people[r.pid]?.nick;
+  if (!who || !TYPES[r.type] || $("#sheet").classList.contains("open")) return;
+  toast((r.byNick || "가족") + " 님이 " + who + " " + TYPES[r.type].label + (list.length > 1 ? " 외 " + (list.length - 1) + "개" : "") + " 기록을 남겼어요");
+});
 setInterval(() => { if (S.fid && S.loaded && S.tab === "home" && !$("#sheet").classList.contains("open")) render(); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.fid && S.loaded) render(); });
 
