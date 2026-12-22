@@ -2,6 +2,7 @@
 import { S, setUI, peopleList, recsOf, lastOf, typesOf, medsFor, saveRecord, deleteRecord, recs } from "../state.js";
 import { TYPES, TYPE_KEYS, icon } from "../types.js";
 import { insights } from "../insights.js";
+import { nextFeedAt, remindReady } from "../remind.js";
 import { esc, ago, agoAt, fmtDur, fmtDay, fmtTime, fmtShortDay, startOfDay, DAY, dayKey } from "../util.js";
 import { peopleBar, typeChip, recordRow, bandBadge } from "./common.js";
 import { openRecord, medStatus, toast } from "./sheet.js";
@@ -26,7 +27,8 @@ function stat(type, pid, now) {
   if (type === "med") return { val: today.length + "번", sub: TYPES.med.summary(today[0]) + " · " + fmtTime(today[0].at) };
   if (type === "meal") {
     const ml = today.reduce((a, r) => a + (r.unit === "ml" ? Number(r.amt) || 0 : 0), 0);
-    return { val: ml ? ml + "ml" : today.length + "번", sub: (ml ? today.length + "번 · " : "") + lastAt };
+    const next = remindReady() ? nextFeedAt(pid, now) : 0;
+    return { val: ml ? ml + "ml" : today.length + "번", sub: next ? "다음 알림 " + fmtTime(next) : (ml ? today.length + "번 · " : "") + lastAt };
   }
   if (type === "diaper") return { val: "소변 " + today.filter((r) => r.pee).length + " · 대변 " + today.filter((r) => r.poo).length, sub: lastAt };
   if (type === "symptom") { const tags = [...new Set(today.flatMap((r) => r.tags || []))]; return { val: tags.map(esc).join(", ") || "메모 " + today.length + "개", sub: lastAt }; }

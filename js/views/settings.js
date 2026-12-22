@@ -6,6 +6,7 @@ import { esc, randCode, toLocalInput } from "../util.js";
 import { openSheet, setSheetBody, closeSheet, toast } from "./sheet.js";
 import { seedDemo } from "../demo.js";
 import { tgSend, tgFindChats, tgTypeOn, cleanToken } from "../notify.js";
+import { cleanGasUrl, remindReady, remindTest, reschedAll } from "../remind.js";
 
 const chev = icon("chev", "chev");
 
@@ -49,6 +50,13 @@ export function renderSettings(el) {
         </ol></details>
     </div>
 
+    <div class="sec-title">간격 알림</div>
+    <div class="card">
+      <p style="font-size:0.9375rem;color:var(--label-2)">마지막 식사나 약에서 우리가 정한 시간이 지나면 가족방으로 알려 줘요. 간격은 구성원(식사)과 약 목록(약)에서 정해요.</p>
+      <label class="field"><span>알림 시계 주소</span><input class="input" data-tg="gasUrl" value="${esc(S.meta?.gasUrl || "")}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"></label>
+      <div style="display:flex;gap:8px;margin-top:12px;align-items:center"><button class="btn small" data-act="remindtest">간격 알림 시험</button><span style="font-size:0.8125rem;color:var(--label-2)">${remindReady() ? "켜져 있어요" : "텔레그램 설정과 주소가 모두 있어야 켜져요"}</span></div>
+    </div>
+
     <div class="sec-title">가족 코드</div>
     <div class="card">
       <div class="code">${esc(code)}</div>
@@ -78,6 +86,10 @@ export function renderSettings(el) {
     else if (d.act === "copy") navigator.clipboard?.writeText(code).then(() => toast("코드를 복사했어요"), () => toast("복사하지 못했어요. 코드를 길게 눌러 복사해 주세요"));
     else if (d.act === "recode") { if (confirm("코드를 새로 만들까요? 예전 코드로는 더 들어올 수 없어요. 이미 들어온 기기는 그대로 써요.")) saveMeta({ secret: randCode(6) }); }
     else if (d.act === "csv") exportCsv();
+    else if (d.act === "remindtest") {
+      if (!remindReady()) return toast("텔레그램 설정과 알림 시계 주소를 먼저 넣어 주세요");
+      remindTest().then((ok) => toast(ok ? "보냈어요. 가족방에 왔는지 확인해 주세요" : "보내지 못했어요. 인터넷 연결을 확인해 주세요"));
+    }
     else if (d.tgtype) saveMeta({ tgTypes: { ...(S.meta?.tgTypes || {}), [d.tgtype]: !tgTypeOn(d.tgtype) } });
     else if (d.tgpick) { saveMeta({ tgChat: d.tgpick }); toast("가족방을 골랐어요"); }
     else if (d.act === "tgfind") {
@@ -111,6 +123,10 @@ export function renderSettings(el) {
       const token = cleanToken(t.value);
       if (t.value.trim() && !token) { toast("토큰 형식이 아니에요. 숫자:긴 글자 모양인지 확인해 주세요"); return; }
       saveMeta({ tgToken: token });
+    } else if (t.dataset.tg === "gasUrl") {
+      const url = cleanGasUrl(t.value);
+      if (t.value.trim() && !url) { toast("주소가 script.google.com 으로 시작하고 /exec 로 끝나야 해요"); return; }
+      saveMeta({ gasUrl: url }); setTimeout(reschedAll, 400);
     } else if (t.dataset.tg) saveMeta({ [t.dataset.tg]: t.value.trim() });
     if (t.dataset.act === "tgon") {
       if (t.checked && !(S.meta?.tgToken && S.meta?.tgChat)) { toast("봇 토큰과 방 번호를 먼저 넣어 주세요"); t.checked = false; return; }
@@ -138,6 +154,8 @@ export function openPersonEditor(id) {
     </div>
     <p class="note" style="padding-left:0">나이 표시에만 써요. 달까지 넣으면 두 돌 전에는 개월 수로 보여요. 날짜는 받지 않아요.</p>
     <div class="field"><span class="flabel">나이대</span><div class="seg">${Object.entries(KINDS).map(([k, v]) => `<button type="button" data-kind="${k}" aria-pressed="${f.kind === k}">${v.label}</button>`).join("")}</div></div>
+    <label class="field"><span>식사 간격 알림 (시간, 선택)</span><input class="input" type="number" inputmode="decimal" step="0.25" min="0" max="24" data-in="feedH" value="${esc(f.feedH || "")}" placeholder="예: 3 또는 2.5 · 비워 두면 알리지 않아요"></label>
+    <p class="note" style="padding-left:0">마지막 식사(수유) 기록에서 이 시간이 지나면 가족방으로 알려요.</p>
     <div class="field"><span class="flabel">홈에 보일 기록</span><div class="chips">${TYPE_KEYS.map((t) => `<button type="button" class="chip" data-type="${t}" aria-pressed="${!!typesNow()[t]}">${TYPES[t].label}</button>`).join("")}</div></div>
     <div class="actions">${old ? `<button type="button" class="btn danger" data-del>삭제</button>` : ""}<button type="button" class="btn primary" data-save>${old ? "저장" : "추가"}</button></div>`;
   openSheet(old ? "구성원 고치기" : "구성원 추가", html(), (body) => {
@@ -153,7 +171,7 @@ export function openPersonEditor(id) {
         const by = Number(f.by) || "", bm = Number(f.bm) || "", yNow = new Date().getFullYear();
         if (by && (by < 1900 || by > yNow)) return toast("태어난 해를 확인해 주세요");
         if (bm && (bm < 1 || bm > 12)) return toast("태어난 달은 1부터 12까지예요");
-        savePerson({ ...f, id: id || undefined, nick: f.nick.trim(), types: typesNow(), by, bm: by ? bm : "" }); closeSheet(); return;
+        savePerson({ ...f, id: id || undefined, nick: f.nick.trim(), types: typesNow(), by, bm: by ? bm : "", feedH: Number(f.feedH) > 0 ? Math.min(24, Number(f.feedH)) : "" }); closeSheet(); return;
       } else return;
       setSheetBody(html());
     };
@@ -171,7 +189,8 @@ function openMedEditor(id) {
     <div class="field"><span class="flabel">언제 먹나요</span><div class="seg"><button type="button" data-daily="0" aria-pressed="${!f.daily}">필요할 때</button><button type="button" data-daily="1" aria-pressed="${!!f.daily}">매일</button></div></div>
     ${f.daily ? "" : `<label class="field"><span>최소 간격 (시간)</span><input class="input" type="number" inputmode="decimal" min="0" step="0.5" data-in="gapH" value="${esc(f.gapH ?? "")}" placeholder="비워 두면 간격을 안내하지 않아요"></label>
     <p class="note">양과 간격은 약 상자나 처방전에 적힌 대로 넣어 주세요. 앱은 넣은 숫자로 시간만 계산해요.</p>
-    <label class="toggle field"><span style="margin:0;font-size:1rem;color:var(--label);font-weight:500">해열제예요 (체온 그래프에 표시)</span><input type="checkbox" data-check="fever" ${f.fever ? "checked" : ""}></label>`}
+    <label class="toggle field"><span style="margin:0;font-size:1rem;color:var(--label);font-weight:500">간격이 지나면 가족방에 알리기</span><input type="checkbox" data-check="remind" ${f.remind !== false ? "checked" : ""}></label>
+    <label class="toggle"><span style="margin:0;font-size:1rem;color:var(--label);font-weight:500">해열제예요 (체온 그래프에 표시)</span><input type="checkbox" data-check="fever" ${f.fever ? "checked" : ""}></label>`}
     <div class="actions">${old ? `<button type="button" class="btn danger" data-del>삭제</button>` : ""}<button type="button" class="btn primary" data-save>${old ? "저장" : "추가"}</button></div>`;
   openSheet(old ? "약 고치기" : "약 추가", html(), (body) => {
     body.oninput = (e) => { const t = e.target; if (t.dataset.in) f[t.dataset.in] = t.type === "number" ? (t.value === "" ? "" : Number(t.value)) : t.value; };
@@ -183,7 +202,7 @@ function openMedEditor(id) {
       else if ("del" in d) { if (confirm("약 목록에서 삭제할까요? 이미 남긴 복약 기록은 그대로 있어요.")) { deleteMed(id); closeSheet(); } return; }
       else if ("save" in d) {
         if (!f.name.trim()) return toast("약 이름을 적어 주세요");
-        saveMed({ id: id || undefined, name: f.name.trim(), dose: (f.dose || "").trim(), pid: f.pid, daily: !!f.daily, gapH: f.daily ? "" : f.gapH > 0 ? f.gapH : "", fever: !f.daily && !!f.fever });
+        saveMed({ id: id || undefined, name: f.name.trim(), dose: (f.dose || "").trim(), pid: f.pid, daily: !!f.daily, gapH: f.daily ? "" : f.gapH > 0 ? f.gapH : "", fever: !f.daily && !!f.fever, remind: f.remind !== false });
         closeSheet(); return;
       } else return;
       setSheetBody(html());

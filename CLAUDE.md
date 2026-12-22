@@ -30,6 +30,8 @@ js/types.js           기록 종류, 아이콘, 구성원 유형
 js/insights.js        분석 문장 규칙
 js/charts.js          SVG 그래프
 js/notify.js          텔레그램 알림 (기록한 기기가 가족방으로 보냄, 서버 없음)
+js/remind.js          간격 알림 예약 (식사 feedH, 약 gapH → gas/Code.gs가 시각이 되면 가족방으로 보냄)
+gas/Code.gs           구글 앱스 스크립트: 1분마다 예약을 확인해 텔레그램으로 보내는 알림 시계
 js/demo.js            체험 모드 예시 기록
 js/views/*.js         화면: onboarding, home, timeline, analysis, settings, sheet(입력), common
 database.rules.json   Realtime Database 보안 규칙 (고치면 콘솔에도 다시 붙여 넣기)
@@ -47,10 +49,10 @@ database.rules.json   Realtime Database 보안 규칙 (고치면 콘솔에도 �
 
 ## 데이터 (Realtime Database)
 ```
-families/{fid}/meta      { name, owner, secret, joinOpen, createdAt, t1?, t2?, tgOn?, tgToken?, tgChat?, tgTypes? }
+families/{fid}/meta      { name, owner, secret, joinOpen, createdAt, t1?, t2?, tgOn?, tgToken?, tgChat?, tgTypes?, gasUrl? }
 families/{fid}/members   { uid: { nick, code, joinedAt } }     ← 기기 단위(익명 로그인)
-families/{fid}/people    { pid: { nick, emoji, kind, types{}, order, by?, bm? } }
-families/{fid}/meds      { mid: { name, dose, pid?, daily, gapH?, fever } }
+families/{fid}/people    { pid: { nick, emoji, kind, types{}, order, by?, bm?, feedH? } }
+families/{fid}/meds      { mid: { name, dose, pid?, daily, gapH?, fever, remind? } }
 families/{fid}/records   { rid: { pid, type, at, by, byNick, ...종류별 값 } }
 ```
 - 가족 코드 = `fid-secret` (6자리+6자리). 코드는 **들어올 때 한 번** 쓰는 열쇠이고, 그 뒤에는 members 명단에 있는 기기만 읽고 쓴다.
@@ -67,4 +69,5 @@ families/{fid}/records   { rid: { pid, type, at, by, byNick, ...종류별 값 } 
 - 고치기 전에 가정을 말하고, 필요한 곳만 고친다. 완료라고 말하기 전에 아이폰 폭(393px)·아이패드 폭(1024px)·다크에서 실제로 열어 본다.
 - **텔레그램 봇 토큰은 절대 코드·저장소·대화에 적지 않는다.** 설정 화면에서 넣으면 meta에만 저장된다. 새 기록과 '일어남'만 알리고, 고치기·삭제는 알리지 않는다.
 - **올리기 전에 `tools/stamp.sh`를 실행한다.** `version.json`이 바뀌어야 폰이 새 파일을 받는다(안 하면 옛 화면이 그대로 보인다).
-- 아직 안 한 것: 해열제 간격이 지났을 때 울리는 알림(정해진 시각에 보내 줄 서버 필요), AI 요약.
+- **간격 알림**: 간격 숫자는 가족이 정한 값만 쓴다(구성원 `feedH`, 약 `gapH`). 식사·약 기록이 바뀌면(추가·고치기·삭제) 그 사람의 예약을 다시 건다. 밤에도 쉬지 않고 알린다(2026-12-22 광호 결정). `gas/Code.gs`를 고치면 광호가 스크립트 편집기에 다시 붙여 넣고 새 버전으로 배포해야 한다.
+- 아직 안 한 것: AI 요약.

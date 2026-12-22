@@ -3,6 +3,8 @@ import * as be from "./backend.js";
 import { newId, MIN } from "./util.js";
 import { KINDS } from "./types.js";
 import { notifyRecord } from "./notify.js";
+import { resched, reschedAll } from "./remind.js";
+const later = (fn) => setTimeout(fn, 400); // 저장이 상태에 반영된 뒤에 예약을 다시 건다
 
 export const S = {
   mode: "local", uid: "", fid: null, loaded: false,
@@ -78,19 +80,25 @@ export function saveRecord(rec) {
   const full = clean({ ...body, by: S.uid, byNick: myNick() });
   be.save(S.fid, "records/" + id, full).catch(console.error);
   const woke = !isNew && full.type === "sleep" && before && !before.end && !!full.end;
+  if (full.type === "meal" || full.type === "med") later(() => resched(full.pid));
   if (isNew || woke) notifyRecord(full, woke); // 새 기록과 '일어남'만 알린다. 고치기·삭제는 알리지 않는다.
   return id;
 }
-export const deleteRecord = (id) => be.save(S.fid, "records/" + id, null).catch(console.error);
+export function deleteRecord(id) {
+  const pid = S.records[id]?.pid;
+  if (pid) later(() => resched(pid));
+  return be.save(S.fid, "records/" + id, null).catch(console.error);
+}
 export function savePerson(p) {
   const { id = newId(), ...body } = p;
   if (!body.types) body.types = Object.fromEntries(KINDS[body.kind].types.map((t) => [t, true]));
   if (!body.order) body.order = Date.now();
   be.save(S.fid, "people/" + id, clean(body)).catch(console.error);
+  later(reschedAll);
   return id;
 }
 export const deletePerson = (id) => be.save(S.fid, "people/" + id, null).catch(console.error);
-export function saveMed(m) { const { id = newId(), ...body } = m; be.save(S.fid, "meds/" + id, clean(body)).catch(console.error); return id; }
+export function saveMed(m) { const { id = newId(), ...body } = m; be.save(S.fid, "meds/" + id, clean(body)).catch(console.error); later(reschedAll); return id; }
 export const deleteMed = (id) => be.save(S.fid, "meds/" + id, null).catch(console.error);
 export const saveMeta = (patch) => be.save(S.fid, "meta", { ...S.meta, ...patch }).catch(console.error);
 export const removeMember = (uid) => be.save(S.fid, "members/" + uid, null).catch(console.error);
