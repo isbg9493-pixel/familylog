@@ -55,3 +55,5 @@ export function toLocalInput(ts) {
 export function fromLocalInput(v) { const t = new Date(v).getTime(); return Number.isFinite(t) ? t : Date.now(); }
 export const round1 = (n) => Math.round(n * 10) / 10;
 export const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+// "2시간 전에" / "방금" — 뒤에 '먹었어요' 같은 말을 붙일 때 쓴다.
+export function agoAt(ts, now = Date.now()) { const a = ago(ts, now); return a === "방금" ? a : a + "에"; }

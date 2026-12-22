@@ -1,6 +1,8 @@
 // 시작점 — 탭 전환과 화면 그리기만 맡는다.
-import { S, onChange, boot, setUI } from "./state.js";
-import { icon } from "./types.js";
+import { S, onChange, boot, setUI, typesOf } from "./state.js";
+import { icon, TYPES } from "./types.js";
+import { openRecord } from "./views/sheet.js";
+import { openPersonEditor } from "./views/settings.js";
 import { $ } from "./util.js";
 import { renderHome } from "./views/home.js";
 import { renderTimeline } from "./views/timeline.js";
@@ -8,7 +10,7 @@ import { renderAnalysis } from "./views/analysis.js";
 import { renderSettings } from "./views/settings.js";
 import { renderOnboarding } from "./views/onboarding.js";
 
-const TABS = [["home", "홈", "home", renderHome], ["timeline", "기록", "list", renderTimeline], ["analysis", "분석", "chart", renderAnalysis], ["settings", "설정", "gear", renderSettings]];
+const TABS = [["home", "홈", "home", renderHome], ["timeline", "타임라인", "list", renderTimeline], ["analysis", "분석", "chart", renderAnalysis], ["settings", "설정", "gear", renderSettings]];
 const view = $("#view"), tabbar = $("#tabbar");
 let lastTab = "";
 
@@ -16,12 +18,19 @@ function render() {
   if (!S.fid) { tabbar.classList.add("hidden"); view.onclick = view.onchange = null; return renderOnboarding(view); }
   if (!S.loaded) { tabbar.classList.add("hidden"); view.innerHTML = `<div class="empty" style="padding-top:30dvh">불러오는 중이에요…</div>`; return; }
   tabbar.classList.remove("hidden");
-  tabbar.innerHTML = TABS.map(([k, label, ic]) => `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${icon(ic)}${label}</button>`).join("");
+  const tabBtn = ([k, label, ic]) => `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${icon(ic)}${label}</button>`;
+  tabbar.innerHTML = TABS.slice(0, 2).map(tabBtn).join("") + `<button class="fab" data-fab aria-label="기록하기"><span>${icon("plus")}</span>기록</button>` + TABS.slice(2).map(tabBtn).join("");
   view.onclick = view.onchange = null;
   TABS.find(([k]) => k === S.tab)[3](view);
   if (lastTab !== S.tab) { window.scrollTo(0, 0); lastTab = S.tab; }
 }
-tabbar.onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) setUI({ tab: b.dataset.tab }); };
+tabbar.onclick = (e) => {
+  const b = e.target.closest("[data-tab],[data-fab]"); if (!b) return;
+  if (b.dataset.tab) return setUI({ tab: b.dataset.tab });
+  const person = S.people[S.sel];
+  if (!person) return openPersonEditor();
+  openRecord(typesOf(person).filter((t) => TYPES[t])[0] || "temp", S.sel);
+};
 onChange(render);
 setInterval(() => { if (S.fid && S.loaded && S.tab === "home" && !$("#sheet").classList.contains("open")) render(); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.fid && S.loaded) render(); });

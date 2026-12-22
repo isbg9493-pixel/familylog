@@ -1,7 +1,7 @@
 // 아래에서 올라오는 입력 시트 + 기록 입력 폼 + 알림 띠
 import { S, saveRecord, deleteRecord, recsOf, lastOf, medsFor } from "../state.js";
-import { TYPES, MEAL_KINDS, SYMPTOMS, icon } from "../types.js";
-import { $, esc, toLocalInput, fromLocalInput, fmtTime, fmtDur, ago, MIN, HOUR, round1 } from "../util.js";
+import { TYPES, TYPE_KEYS, MEAL_KINDS, SYMPTOMS, icon } from "../types.js";
+import { $, esc, toLocalInput, fromLocalInput, fmtTime, fmtDur, agoAt, MIN, HOUR, round1 } from "../util.js";
 
 const sheetEl = () => $("#sheet"), scrim = () => $("#scrim");
 let onClose = null;
@@ -44,11 +44,11 @@ const ML_KINDS = ["분유", "모유", "물"];
 export function medStatus(pid, med, now = Date.now()) {
   const last = recsOf(pid, "med").find((r) => r.mid === med.id && r.at <= now);
   if (!last) return { last: null, text: "아직 기록이 없어요", ok: true };
-  if (!med.gapH) return { last, text: ago(last.at, now) + "에 먹었어요", ok: true };
+  if (!med.gapH) return { last, text: agoAt(last.at, now) + " 먹었어요", ok: true };
   const next = last.at + med.gapH * HOUR;
   return next <= now
-    ? { last, next, ok: true, text: ago(last.at, now) + "에 먹었어요 · 등록한 간격 " + med.gapH + "시간이 지났어요" }
-    : { last, next, ok: false, text: ago(last.at, now) + "에 먹었어요 · " + fmtTime(next) + "부터 (" + fmtDur(next - now) + " 남음)" };
+    ? { last, next, ok: true, text: agoAt(last.at, now) + " 먹었어요 · 등록한 간격 " + med.gapH + "시간이 지났어요" }
+    : { last, next, ok: false, text: agoAt(last.at, now) + " 먹었어요 · " + fmtTime(next) + "부터 (" + fmtDur(next - now) + " 남음)" };
 }
 
 function defaults(type, pid) {
@@ -66,10 +66,19 @@ function defaults(type, pid) {
 function formHTML(f, editing) {
   const pid = f.pid;
   let h = "";
+  if (!editing) {
+    const types = TYPE_KEYS.filter((t) => S.people[pid]?.types?.[t]);
+    if (types.length > 1) h += `<div class="typebar" role="group" aria-label="기록 종류">${types.map((t) => `<button type="button" class="chip" data-switch="${t}" style="--c:var(--c-${t})" aria-pressed="${f.type === t}">${icon(t)}${TYPES[t].label}</button>`).join("")}</div>`;
+  }
   if (f.type === "temp") {
     h += `<div class="bignum"><button type="button" class="step" data-step="-0.1" aria-label="0.1도 내리기">−</button><div><span class="num" id="tempnum">${Number(f.v).toFixed(1)}</span></div><span class="unit">℃</span><button type="button" class="step" data-step="0.1" aria-label="0.1도 올리기">+</button></div>
       <input type="range" min="35" max="41.5" step="0.1" value="${f.v}" data-in="v" aria-label="체온">
       <div class="field"><span class="flabel">잰 곳</span>${chips("site", ["귀", "이마", "겨드랑이"], f.site)}</div>`;
+    const fm = editing ? [] : medsFor(pid).filter((m) => m.fever);
+    if (fm.length) h += `<div class="linkbox">` + fm.map((m) => {
+      const st = medStatus(pid, m, f.at);
+      return `<label class="toggle"><span><b style="font-weight:600">${esc(m.name)}${m.dose ? " " + esc(m.dose) : ""} 함께 기록</b><br><span style="font-size:0.8125rem;${st.ok ? "color:var(--label-2)" : "color:var(--danger);font-weight:600"}">${esc(st.text)}</span></span><input type="checkbox" data-withmed="${m.id}" ${f.withMed === m.id ? "checked" : ""}></label>`;
+    }).join("") + `</div>`;
   }
   if (f.type === "med") {
     const meds = medsFor(pid);
@@ -108,12 +117,13 @@ function formHTML(f, editing) {
   }
   h += `<label class="field"><span>${f.type === "sleep" ? "잠든 시각" : "시각"}</span><input class="input" type="datetime-local" data-time="at" value="${toLocalInput(f.at)}"></label>`;
   h += `<label class="field"><span>메모</span><textarea class="input" data-in="memo" placeholder="${f.type === "hospital" ? "진료 내용, 처방, 다음 방문일" : "남길 말이 있으면 적어요"}">${esc(f.memo || "")}</textarea></label>`;
-  const saveLabel = f.type === "sleep" && !f.end && !editing ? "잠들었어요" : "저장";
+  const saveLabel = f.type === "sleep" && !f.end && !editing ? "잠들었어요" : editing ? "저장" : "기록 저장하기";
   h += `<div class="actions">${editing ? `<button type="button" class="btn danger" data-del>삭제</button>` : ""}<button type="button" class="btn primary" data-save>${saveLabel}</button></div>`;
   return h;
 }
 
 export function openRecord(type, pid, rec, preset = {}) {
+  if (!rec && type === "sleep") { const last = lastOf(pid, "sleep"); if (last && !last.end) rec = { ...last, end: Date.now() }; } // 자는 중이면 '일어남'부터
   const editing = !!rec;
   const f = rec ? { ...rec, tags: [...(rec.tags || [])] } : { ...defaults(type, pid), ...preset };
   const person = S.people[pid];
@@ -131,12 +141,20 @@ export function openRecord(type, pid, rec, preset = {}) {
     body.onchange = (e) => {
       const t = e.target;
       if (t.dataset.time) { f[t.dataset.time] = fromLocalInput(t.value); if (f.type === "sleep" || f.type === "med") redraw(); }
+      if (t.dataset.withmed) { f.withMed = t.checked ? t.dataset.withmed : ""; redraw(); }
       if (t.dataset.check === "ongoing") { f.end = t.checked ? 0 : Math.max(Date.now(), f.at + MIN); redraw(); }
     };
     body.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
       const d = b.dataset;
-      if (d.step) { f.v = Math.min(42.5, Math.max(34, round1(Number(f.v) + Number(d.step)))); redraw(); }
+      if (d.switch) {
+        if (d.switch === f.type) return;
+        if (d.switch === "sleep" && lastOf(pid, "sleep") && !lastOf(pid, "sleep").end) return openRecord("sleep", pid);
+        const at = f.at; Object.keys(f).forEach((k) => delete f[k]); Object.assign(f, defaults(d.switch, pid), { at });
+        $("#sheet h2").textContent = (person ? person.nick + " · " : "") + TYPES[f.type].label;
+        redraw();
+      }
+      else if (d.step) { f.v = Math.min(42.5, Math.max(34, round1(Number(f.v) + Number(d.step)))); redraw(); }
       else if (d.set === "dkind") { f.pee = d.val !== "대변"; f.poo = d.val !== "소변"; redraw(); }
       else if (d.set === "kind") { if (ML_KINDS.includes(d.val) !== ML_KINDS.includes(f.kind)) f.amt = ""; f.kind = d.val; redraw(); }
       else if (d.set) { f[d.set] = f[d.set] === d.val ? "" : d.val; redraw(); }
@@ -161,13 +179,15 @@ function submit(f, editing) {
     const dup = recsOf(f.pid, f.type).find((r) => Math.abs(r.at - f.at) < 2 * MIN);
     if (dup && !confirm("2분 안에 같은 종류의 기록이 이미 있어요. 그래도 저장할까요?")) return;
   }
-  const { custom, ...rec } = f; void custom;
+  const { custom, withMed, ...rec } = f; void custom;
   if (rec.type === "diaper" && !rec.poo) delete rec.state;
   if (rec.type === "med") rec.name = rec.name || "약";
   if (rec.type === "meal") rec.unit = ML_KINDS.includes(rec.kind) && rec.amt !== "" ? "ml" : "";
-  const id = saveRecord(rec);
+  const ids = [saveRecord(rec)];
+  const med = withMed && S.meds[withMed];
+  if (med && !editing) ids.push(saveRecord({ type: "med", pid: f.pid, at: f.at, mid: withMed, name: med.name, dose: med.dose }));
   closeSheet();
-  if (editing) toast("고쳤어요"); else toast(TYPES[f.type].label + " 기록했어요", "되돌리기", () => deleteRecord(id));
+  if (editing) toast("고쳤어요"); else toast(TYPES[f.type].label + (med ? " + " + med.name : "") + " 기록했어요", "되돌리기", () => ids.forEach(deleteRecord));
 }
 
 function validate(f) {

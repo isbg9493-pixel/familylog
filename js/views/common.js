@@ -3,11 +3,11 @@ import { S, peopleList } from "../state.js";
 import { TYPES, icon } from "../types.js";
 import { esc, fmtTime } from "../util.js";
 
-export function peopleBar(extraAll = false, selected = S.sel) {
+export function peopleBar(extraAll = false, selected = S.sel, withAdd = false) {
   const list = peopleList();
   if (!list.length) return "";
   const all = extraAll ? `<button class="person" data-person="all" aria-pressed="${selected === "all"}"><span class="avatar">👪</span>모두</button>` : "";
-  return `<div class="people" role="group" aria-label="가족 구성원">${all}${list.map((p) => `<button class="person" data-person="${p.id}" aria-pressed="${p.id === selected}"><span class="avatar">${esc(p.emoji || "🙂")}</span>${esc(p.nick)}</button>`).join("")}</div>`;
+  return `<div class="people" role="group" aria-label="가족 구성원">${all}${list.map((p) => `<button class="person" data-person="${p.id}" aria-pressed="${p.id === selected}"><span class="avatar">${esc(p.emoji || "🙂")}</span>${esc(p.nick)}</button>`).join("")}${withAdd ? `<button class="person add" data-addperson><span class="avatar">${icon("plus")}</span>추가</button>` : ""}</div>`;
 }
 export const typeChip = (type, sm = true) => `<span class="chip-ic ${sm ? "sm" : ""}" style="--c:var(--c-${type})">${icon(type)}</span>`;
 
@@ -15,5 +15,5 @@ export function recordRow(r, showPerson = false) {
   const p = S.people[r.pid];
   const mine = S.members[S.uid]?.nick;
   const sub = [showPerson && p ? esc(p.nick) : "", r.memo ? esc(r.memo) : "", r.byNick && r.byNick !== mine ? esc(r.byNick) + " 기록" : ""].filter(Boolean).join(" · ");
-  return `<button class="row" data-rec="${r.id}">${typeChip(r.type)}<span class="main"><span class="t1">${TYPES[r.type].summary(r)}</span>${sub ? `<br><span class="t2">${sub}</span>` : ""}</span><span class="time">${fmtTime(r.at)}</span></button>`;
+  return `<button class="tl" data-rec="${r.id}" style="--c:var(--c-${r.type})"><span class="tt">${fmtTime(r.at)}</span><span class="td"></span><span class="tm"><b>${TYPES[r.type].label}</b>${TYPES[r.type].summary(r)}${sub ? ` <span class="t2">· ${sub}</span>` : ""}</span></button>`;
 }
