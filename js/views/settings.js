@@ -5,6 +5,7 @@ import { TYPES, TYPE_KEYS, KINDS, EMOJIS, icon, ageLabel, tempBands } from "../t
 import { esc, randCode, toLocalInput } from "../util.js";
 import { openSheet, setSheetBody, closeSheet, toast } from "./sheet.js";
 import { seedDemo } from "../demo.js";
+import { tgSend, tgFindChats, tgTypeOn } from "../notify.js";
 
 const chev = icon("chev", "chev");
 
@@ -30,6 +31,24 @@ export function renderSettings(el) {
       <p class="t2" style="color:var(--label-2);font-size:0.8125rem;margin-top:10px">그보다 낮으면 정상으로 표시해요. 재는 곳과 나이에 따라 기준이 다를 수 있어서 우리 집에 맞게 바꿀 수 있어요. 숫자보다 아이 컨디션이 더 중요해요.</p>
     </div>
 
+    <div class="sec-title">텔레그램 알림</div>
+    <div class="card">
+      <label class="toggle"><span><b style="font-weight:600">기록하면 가족방에 알리기</b><br><span style="color:var(--label-2);font-size:0.8125rem">누가 기록하든 텔레그램 가족방으로 한 줄이 가요.</span></span><input type="checkbox" data-act="tgon" ${S.meta?.tgOn ? "checked" : ""}></label>
+      <label class="field" style="margin-top:8px"><span>봇 토큰</span><input class="input" data-tg="tgToken" value="${esc(S.meta?.tgToken || "")}" placeholder="BotFather가 준 토큰" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="field"><span>방 번호</span><input class="input" data-tg="tgChat" value="${esc(S.meta?.tgChat || "")}" placeholder="방 찾기를 누르면 채워져요" autocomplete="off" inputmode="text"></label>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn small tint" data-act="tgfind">방 찾기</button><button class="btn small" data-act="tgtest">시험 삼아 보내기</button></div>
+      <div id="tgchats"></div>
+      <div class="field"><span class="flabel">알릴 기록</span><div class="chips">${TYPE_KEYS.map((t) => `<button type="button" class="chip" data-tgtype="${t}" aria-pressed="${tgTypeOn(t)}">${TYPES[t].label}</button>`).join("")}</div></div>
+      <details style="margin-top:12px"><summary style="min-height:44px;display:flex;align-items:center;color:var(--accent-text);font-weight:600">처음 설정하는 방법</summary>
+        <ol style="margin:4px 0 0;padding-left:1.3em;color:var(--label-2);font-size:0.9375rem;line-height:1.7">
+          <li>텔레그램에서 BotFather를 찾아 <b>/newbot</b> 으로 봇을 만들고, 받은 토큰을 위에 붙여 넣어요.</li>
+          <li>가족 단체방을 만들고 그 봇을 초대해요.</li>
+          <li>단체방에서 <b>/start</b> 라고 한 번 보내요.</li>
+          <li>여기서 <b>방 찾기</b>를 누르고 가족방을 골라요.</li>
+          <li><b>시험 삼아 보내기</b>로 확인한 뒤 맨 위 스위치를 켜요.</li>
+        </ol></details>
+    </div>
+
     <div class="sec-title">가족 코드</div>
     <div class="card">
       <div class="code">${esc(code)}</div>
@@ -50,7 +69,8 @@ export function renderSettings(el) {
     <p class="note">가족 기록 · 실명, 생년월일, 사진은 저장하지 않아요.</p></div>`;
 
   el.onclick = (e) => {
-    const t = e.target.closest("[data-person],[data-med],[data-act],[data-kick]"); if (!t) return;
+    const t = e.target.closest("[data-person],[data-med],[data-act],[data-kick],[data-tgtype],[data-tgpick]"); if (!t) return;
+    if (t.tagName === "INPUT") return; // 스위치는 onchange에서 처리
     const d = t.dataset;
     if ("person" in d) openPersonEditor(d.person);
     else if ("med" in d) openMedEditor(d.med);
@@ -58,6 +78,23 @@ export function renderSettings(el) {
     else if (d.act === "copy") navigator.clipboard?.writeText(code).then(() => toast("코드를 복사했어요"), () => toast("복사하지 못했어요. 코드를 길게 눌러 복사해 주세요"));
     else if (d.act === "recode") { if (confirm("코드를 새로 만들까요? 예전 코드로는 더 들어올 수 없어요. 이미 들어온 기기는 그대로 써요.")) saveMeta({ secret: randCode(6) }); }
     else if (d.act === "csv") exportCsv();
+    else if (d.tgtype) saveMeta({ tgTypes: { ...(S.meta?.tgTypes || {}), [d.tgtype]: !tgTypeOn(d.tgtype) } });
+    else if (d.tgpick) { saveMeta({ tgChat: d.tgpick }); toast("가족방을 골랐어요"); }
+    else if (d.act === "tgfind") {
+      const token = (S.meta?.tgToken || "").trim(), box = document.getElementById("tgchats");
+      if (!token) return toast("봇 토큰을 먼저 넣어 주세요");
+      box.innerHTML = `<p class="note" style="padding-left:0">찾는 중이에요…</p>`;
+      tgFindChats(token).then((chats) => {
+        box.innerHTML = chats.length
+          ? `<div class="chips" style="margin-top:10px">${chats.map((c) => `<button class="chip" data-tgpick="${esc(c.id)}">${esc(c.title)}</button>`).join("")}</div>`
+          : `<p class="note" style="padding-left:0">방을 못 찾았어요. 가족방에 봇을 초대하고 /start 를 보낸 뒤 다시 눌러 주세요.</p>`;
+      }, (e) => { box.innerHTML = `<p class="note" style="padding-left:0;color:var(--danger)">${esc(e.message === "Failed to fetch" || e.name === "TypeError" ? "텔레그램에 연결하지 못했어요. 인터넷 연결과 토큰을 확인해 주세요." : e.message)}</p>`; });
+    }
+    else if (d.act === "tgtest") {
+      const m = S.meta || {};
+      if (!m.tgToken || !m.tgChat) return toast("봇 토큰과 방 번호를 먼저 넣어 주세요");
+      tgSend(m.tgToken, m.tgChat, "✅ 가족 기록 알림 시험이에요. 이 메시지가 보이면 설정이 끝났어요.").then((r) => toast(r.ok ? (r.unsure ? "보냈어요. 가족방에 왔는지 확인해 주세요" : "보냈어요. 가족방을 확인해 주세요") : "보내지 못했어요: " + r.why));
+    }
     else if (d.act === "seed") { seedDemo(); toast("예시 기록을 넣었어요"); }
     else if (d.act === "leave") {
       if (!confirm(S.mode === "local" ? "나가면 이 기기의 체험 기록이 모두 지워져요. 나갈까요?" : "이 기기에서 나갈까요? 기록은 가족에게 그대로 남아요.")) return;
@@ -68,6 +105,11 @@ export function renderSettings(el) {
   el.onchange = (e) => {
     const t = e.target;
     if (t.dataset.act === "joinopen") saveMeta({ joinOpen: t.checked });
+    if (t.dataset.tg) saveMeta({ [t.dataset.tg]: t.value.trim() });
+    if (t.dataset.act === "tgon") {
+      if (t.checked && !(S.meta?.tgToken && S.meta?.tgChat)) { toast("봇 토큰과 방 번호를 먼저 넣어 주세요"); t.checked = false; return; }
+      saveMeta({ tgOn: t.checked });
+    }
     if (t.dataset.band) {
       const cur = tempBands(S.meta), next = { t1: cur.mild, t2: cur.high, [t.dataset.band]: Math.round(Number(t.value) * 10) / 10 };
       if (!(next.t1 >= 36 && next.t2 <= 41 && next.t1 < next.t2)) { toast("미열 시작이 고열 시작보다 낮아야 해요"); return renderSettings(el); }

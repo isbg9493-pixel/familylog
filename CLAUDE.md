@@ -29,6 +29,7 @@ js/state.js           상태 S, 읽기 도우미, 쓰기 함수
 js/types.js           기록 종류, 아이콘, 구성원 유형
 js/insights.js        분석 문장 규칙
 js/charts.js          SVG 그래프
+js/notify.js          텔레그램 알림 (기록한 기기가 가족방으로 보냄, 서버 없음)
 js/demo.js            체험 모드 예시 기록
 js/views/*.js         화면: onboarding, home, timeline, analysis, settings, sheet(입력), common
 database.rules.json   Realtime Database 보안 규칙 (고치면 콘솔에도 다시 붙여 넣기)
@@ -46,7 +47,7 @@ database.rules.json   Realtime Database 보안 규칙 (고치면 콘솔에도 �
 
 ## 데이터 (Realtime Database)
 ```
-families/{fid}/meta      { name, owner, secret, joinOpen, createdAt, t1?, t2? }
+families/{fid}/meta      { name, owner, secret, joinOpen, createdAt, t1?, t2?, tgOn?, tgToken?, tgChat?, tgTypes? }
 families/{fid}/members   { uid: { nick, code, joinedAt } }     ← 기기 단위(익명 로그인)
 families/{fid}/people    { pid: { nick, emoji, kind, types{}, order, by?, bm? } }
 families/{fid}/meds      { mid: { name, dose, pid?, daily, gapH?, fever } }
@@ -64,4 +65,5 @@ families/{fid}/records   { rid: { pid, type, at, by, byNick, ...종류별 값 } 
 
 ## 작업 방식
 - 고치기 전에 가정을 말하고, 필요한 곳만 고친다. 완료라고 말하기 전에 아이폰 폭(393px)·아이패드 폭(1024px)·다크에서 실제로 열어 본다.
-- 아직 안 한 것: 앱을 닫아도 울리는 해열제 알림(서버 필요), AI 요약.
+- **텔레그램 봇 토큰은 절대 코드·저장소·대화에 적지 않는다.** 설정 화면에서 넣으면 meta에만 저장된다. 새 기록과 '일어남'만 알리고, 고치기·삭제는 알리지 않는다.
+- 아직 안 한 것: 해열제 간격이 지났을 때 울리는 알림(정해진 시각에 보내 줄 서버 필요), AI 요약.

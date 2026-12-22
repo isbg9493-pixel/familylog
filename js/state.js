@@ -2,6 +2,7 @@
 import * as be from "./backend.js";
 import { newId, MIN } from "./util.js";
 import { KINDS } from "./types.js";
+import { notifyRecord } from "./notify.js";
 
 export const S = {
   mode: "local", uid: "", fid: null, loaded: false,
@@ -72,8 +73,12 @@ export const myNick = () => S.members[S.uid]?.nick || "";
 // ---------- 쓰기 ----------
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== "" && v !== null));
 export function saveRecord(rec) {
+  const isNew = !rec.id, before = rec.id ? S.records[rec.id] : null;
   const { id = newId(), ...body } = rec;
-  be.save(S.fid, "records/" + id, clean({ ...body, by: S.uid, byNick: myNick() })).catch(console.error);
+  const full = clean({ ...body, by: S.uid, byNick: myNick() });
+  be.save(S.fid, "records/" + id, full).catch(console.error);
+  const woke = !isNew && full.type === "sleep" && before && !before.end && !!full.end;
+  if (isNew || woke) notifyRecord(full, woke); // 새 기록과 '일어남'만 알린다. 고치기·삭제는 알리지 않는다.
   return id;
 }
 export const deleteRecord = (id) => be.save(S.fid, "records/" + id, null).catch(console.error);
