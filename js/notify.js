@@ -9,7 +9,10 @@ const EMOJI = { temp: "🌡️", med: "💊", meal: "🍚", diaper: "💧", slee
 const plain = (html) => String(html).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 
 // 붙여 넣은 글에서 토큰만 골라낸다(앞뒤 글자·띄어쓰기·'bot' 머리말이 섞여도 됨). 형식이 아니면 "".
-export function cleanToken(input) { const m = String(input || "").replace(/\s+/g, "").match(/\d{6,}:[A-Za-z0-9_-]{30,}/); return m ? m[0] : ""; }
+export function cleanToken(input) {
+  const re = /\d{6,}:[A-Za-z0-9_-]{30,}/, raw = String(input || "");
+  return (raw.match(re) || raw.replace(/\s+/g, "").match(re) || [""])[0]; // 먼저 그대로 찾고, 없으면 띄어쓰기를 지우고 다시 찾는다
+}
 const why = (d) => (/not found|unauthorized/i.test(d || "") ? "토큰이 맞지 않아요. BotFather가 준 토큰을 처음부터 끝까지 다시 복사해 주세요." : /chat not found/i.test(d || "") ? "방 번호가 맞지 않아요. 방 찾기를 다시 눌러 주세요." : d || "보내지 못했어요");
 export const tgReady = (m = S.meta) => !!(m?.tgOn && m.tgToken && m.tgChat);
 export const tgTypeOn = (type, m = S.meta) => !m?.tgTypes || m.tgTypes[type] !== false;
