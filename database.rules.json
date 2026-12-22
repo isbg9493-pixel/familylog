@@ -26,12 +26,20 @@
           }
         },
         "records": {
-          ".indexOn": ["at"],
+          ".indexOn": [
+            "at"
+          ],
           "$rid": {
             ".write": "auth != null && root.child('families').child($fid).child('members').child(auth.uid).exists()",
             ".validate": "newData.hasChildren(['pid', 'type', 'at']) && newData.child('at').isNumber() && newData.child('type').isString()"
           }
         }
+      }
+    },
+    "_rv": {
+      "$v": {
+        ".read": "$v === 'r20261222a'",
+        ".write": false
       }
     }
   }
