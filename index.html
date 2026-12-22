@@ -13,8 +13,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <main id="app"><div id="view"></div></main>
@@ -22,6 +20,16 @@
 <div id="scrim" class="scrim hidden"></div>
 <div id="sheet" class="sheet" role="dialog" aria-modal="true"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script type="module" src="js/app.js"></script>
+<script>
+// 새 버전을 올리면 바로 보이게: version.json(캐시 안 함)을 먼저 읽고, 모든 파일 주소 뒤에 버전을 붙여 불러온다.
+(async () => {
+  let ver = { v: "", files: [] };
+  try { ver = await (await fetch("version.json", { cache: "no-store" })).json(); } catch { /* 통신이 끊기면 저장된 파일로 연다 */ }
+  const q = ver.v ? "?v=" + ver.v : "", abs = (f) => new URL(f, location.href).href;
+  for (const f of ["css/tokens.css", "css/app.css"]) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = f + q; document.head.append(l); }
+  if (q) { const im = document.createElement("script"); im.type = "importmap"; im.textContent = JSON.stringify({ imports: Object.fromEntries(ver.files.filter((f) => f.endsWith(".js")).map((f) => [abs(f), abs(f) + q])) }); document.head.append(im); }
+  const s = document.createElement("script"); s.type = "module"; s.src = "js/app.js" + q; document.body.append(s);
+})();
+</script>
 </body>
 </html>
