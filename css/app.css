@@ -285,3 +285,15 @@ input[type="range"] { width: 100%; height: 44px; accent-color: var(--accent); ma
 .blink { align-self: flex-start; min-height: 44px; margin: -6px 0 -4px; padding: 0 4px; color: var(--accent-text); font-size: 0.9375rem; font-weight: 600; }
 .bgrid section { margin-top: 0; }
 .qtile.on { background: color-mix(in srgb, var(--c) 24%, var(--card)); border-color: var(--c); }
+
+/* ---------- 마지막 수유 후 흐른 시간 ---------- */
+.feedcard { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 14px 16px 14px; margin-bottom: 10px; border-radius: 20px; background: color-mix(in srgb, var(--c) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); box-shadow: var(--shadow); transition: transform 0.15s; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.feedcard:active { transform: scale(0.98); }
+.feedcard.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, var(--card)); }
+.feedcard .fl { display: flex; align-items: center; gap: 8px; font-size: 0.9375rem; font-weight: 600; color: var(--label-2); }
+.feedcard .fv { font-size: 2.625rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.feedcard .fv small { font-size: 1.125rem; font-weight: 600; margin-left: 2px; color: var(--label-2); }
+.feedcard .fs { font-size: 0.8125rem; color: var(--label-2); }
+.gapbar.wide { max-width: none; width: 100%; height: 8px; border-radius: 4px; margin-top: 10px; }
+.gapbar.wide i { background: var(--c-meal); border-radius: 4px; }
+.gapbar.wide i.over { background: var(--accent-bright); }

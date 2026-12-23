@@ -82,6 +82,26 @@ function planCard(pid, now) {
     <div class="card" ${rows ? "" : 'style="padding:14px 16px"'}>${rows ? `<div class="rows">${rows}</div>` : `<span style="color:var(--label-2);font-size:0.9375rem">예방접종·검진·진료 날짜를 넣어 두면 전날 저녁에 알려요.</span>`}</div>`;
 }
 
+// 마지막 수유(식사)에서 흐른 시간 — 아기이거나 식사 간격을 정해 둔 구성원에게 맨 위에 크게 보여 준다.
+function feedCard(pid, now) {
+  const p = S.people[pid];
+  if (!p.types?.meal || !(isBaby(pid) || p.feedH)) return "";
+  const last = lastOf(pid, "meal");
+  if (!last) return "";
+  const feed = isBaby(pid) ? feedingOf(pid) : null;
+  const gap = p.feedH ? p.feedH * HOUR : 0, passed = now - last.at;
+  const pct = gap ? Math.min(100, Math.round((passed / gap) * 100)) : 0;
+  const next = remindReady() ? nextFeedAt(pid, now) : 0;
+  const over = gap && passed >= gap;
+  const sub = [fmtTime(last.at) + (startOfDay(last.at) < startOfDay(now) ? " (" + fmtShortDay(last.at) + ")" : "") + " " + TYPES.meal.summary(last), gap ? (over ? "정해 둔 간격 " + fmtDur(gap) + " 지남" : "간격까지 " + fmtDur(gap - passed) + " 남음") : "", next ? "알림 " + fmtTime(next) : ""].filter(Boolean).join(" · ");
+  return `<button class="feedcard${feed ? " on" : ""}" data-type="meal" style="--c:var(--c-meal)" aria-label="마지막 ${isBaby(pid) ? "수유" : "식사"} 후 ${fmtDur(passed)}">
+    <span class="fl">${typeChip("meal")}<span>${feed ? "먹는 중" : "마지막 " + (isBaby(pid) ? "수유" : "식사") + " 후"}</span></span>
+    <span class="fv">${fmtDur(passed)}${feed ? "<small>째</small>" : ""}</span>
+    <span class="fs">${sub}</span>
+    ${gap ? `<span class="gapbar wide" aria-hidden="true"><i style="width:${pct}%" class="${over ? "over" : ""}"></i></span>` : ""}
+  </button>`;
+}
+
 // 아이패드에서만 보이는 '가족 한눈에 보기'
 function overview(list, now) {
   const cell = (pid, type) => {
@@ -130,6 +150,7 @@ export function renderHome(el) {
   const dx = moved ? (order.indexOf(pid) > order.indexOf(lastShown) ? "18px" : "-18px") : "0";
   lastShown = pid;
   el.innerHTML = head + peopleBar(false, S.sel, true) + `<div class="cols ${moved ? "tabin" : ""}" style="--dx:${dx}"><div>
+      ${feedCard(pid, now)}
       ${top ? `<div class="notebar">${typeChip(top.type)}<span>${esc(person.nick)} · ${esc(top.t1)}</span></div>` : ""}
       <div class="sec-title" style="padding-top:${top ? 14 : 4}px">간편 기록${hasQuick ? `<small class="hint">${baby && person.types?.meal ? "수유는 누르면 바로 시작 · 길게 누르면 직접 입력" : "길게 누르면 지난번처럼 바로 기록"}</small>` : ""}</div>
       <div class="quick">${quick}</div>
