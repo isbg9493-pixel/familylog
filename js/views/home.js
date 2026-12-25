@@ -131,8 +131,9 @@ export function renderHome(el) {
   const quick = types.map((t) => {
     const last = lastOf(pid, t), asleep = t === "sleep" && last && !last.end;
     const feed = t === "meal" && baby ? feedingOf(pid) : null;
-    const label = asleep ? "일어남" : feed ? "다 먹음" : t === "meal" && baby ? "수유 시작" : TYPES[t].label;
-    const sub = !last ? "기록 없음" : asleep ? fmtDur(now - last.at) + "째 자는 중" : feed ? fmtDur(now - feed.at) + "째 먹는 중" : ago(t === "sleep" ? last.end : last.at, now);
+    // 진행 중일 때는 큰 글씨가 '지금 상태', 작은 글씨가 '누르면 일어나는 일'
+    const label = asleep ? "자는 중" : feed ? "먹는 중" : t === "meal" && baby ? "수유 시작" : TYPES[t].label;
+    const sub = asleep ? fmtDur(now - last.at) + "째<br>누르면 일어남" : feed ? fmtDur(now - feed.at) + "째<br>누르면 다 먹음" : !last ? "기록 없음" : ago(t === "sleep" ? last.end : last.at, now);
     return `<button class="qtile${asleep || feed ? " on" : ""}" data-type="${t}" style="--c:var(--c-${t})" aria-label="${asleep ? "일어남 기록" : feed ? "다 먹음 기록" : TYPES[t].verb}">${icon(t)}<span class="ql">${label}</span><span class="qs">${sub}</span></button>`;
   }).join("");
   const stats = STAT_TYPES.filter((t) => person.types?.[t]).map((t) => {

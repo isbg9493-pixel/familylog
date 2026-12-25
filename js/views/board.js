@@ -28,10 +28,10 @@ export function renderBoard(el) {
     let h = `<section class="bcard"><h2><span class="em">${esc(p.emoji || "🙂")}</span>${esc(p.nick)}${ageLabel(p) ? `<small>${ageLabel(p)}</small>` : ""}</h2>`;
     const feed = isBaby(p.id) ? feedingOf(p.id) : null;
     if (p.types?.meal) h += (isBaby(p.id)
-      ? (feed ? btn("meal", "meal", "다 먹었어요", fmtDur(now - feed.at) + "째 먹는 중 · 눌러서 양 입력", "on") : btn("meal", "meal", "수유 시작", (meal ? TYPES.meal.summary(meal) + " · " + ago(meal.at, now) : "기록 없음") + (next ? " · 다음 알림 " + fmtTime(next) : "")))
+      ? (feed ? btn("meal", "meal", "먹는 중", fmtDur(now - feed.at) + "째 · 누르면 다 먹음(양 입력)", "on") : btn("meal", "meal", "수유 시작", (meal ? TYPES.meal.summary(meal) + " · " + ago(meal.at, now) : "기록 없음") + (next ? " · 다음 알림 " + fmtTime(next) : "")))
       : btn("meal", "meal", meal ? TYPES.meal.summary(meal) : "식사 기록", (meal ? ago(meal.at, now) : "기록 없음") + (next ? " · 다음 알림 " + fmtTime(next) : ""))) + `<button class="blink" data-act="mealedit" data-pid="${p.id}">${isBaby(p.id) ? "직접 입력" : "양 바꿔서 기록"}</button>`;
     if (p.types?.diaper) h += `<div class="brow">${btn("pee", "diaper", "소변", lastPee ? ago(lastPee.at, now) : "기록 없음")}${btn("poo", "diaper", "대변", lastPoo ? ago(lastPoo.at, now) : "기록 없음")}</div>`;
-    if (p.types?.sleep) h += btn("sleep", "sleep", asleep ? "일어났어요" : "잠들었어요", asleep ? fmtDur(now - sl.at) + "째 자는 중" : sl ? ago(sl.end, now) + "에 일어남" : "기록 없음", asleep ? "on" : "");
+    if (p.types?.sleep) h += btn("sleep", "sleep", asleep ? "자는 중" : "잠들었어요", asleep ? fmtDur(now - sl.at) + "째 · 누르면 일어남" : sl ? ago(sl.end, now) + "에 일어남" : "기록 없음", asleep ? "on" : "");
     return h + `</section>`;
   }).join("");
   el.innerHTML = `<div class="board">
