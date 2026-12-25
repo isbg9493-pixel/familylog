@@ -31,12 +31,13 @@ export function renderBoard(el) {
       const last = lastOf(pid, t), asleep = t === "sleep" && last && !last.end, feed = t === "meal" && baby ? feedingOf(pid) : null;
       // 큰 글씨는 지금 상태(또는 종류), 작은 글씨는 마지막 기록과 누르면 일어나는 일
       const title = asleep ? "자는 중" : feed ? "먹는 중" : t === "meal" && baby ? "수유 시작" : TYPES[t].label;
-      let sub = asleep ? fmtDur(now - last.at) + "째 · 누르면 일어남" : feed ? fmtDur(now - feed.at) + "째 · 누르면 다 먹음" : !last ? "기록 없음"
-        : t === "sleep" ? ago(last.end, now) + "에 일어남"
-        : t === "temp" ? Number(last.v).toFixed(1) + "℃ " + tempBand(Number(last.v), S.meta).label + " · " + ago(last.at, now)
-        : t === "meal" || t === "med" || t === "diaper" ? TYPES[t].summary(last) + " · " + ago(last.at, now) : ago(last.at, now);
-      if (t === "meal" && next && !feed) sub += " · 다음 알림 " + fmtTime(next);
-      return `<button class="btile${asleep || feed ? " on" : ""}" data-bt="${t}" style="--c:var(--c-${t})">${icon(t)}<span class="bt">${title}</span><span class="bs">${sub}</span></button>`;
+      // 둘째 줄(굵게): 얼마 전인지·얼마째인지. 셋째 줄(작게): 무엇을 기록했는지·누르면 일어나는 일
+      const main = asleep ? fmtDur(now - last.at) + "째" : feed ? fmtDur(now - feed.at) + "째" : !last ? "기록 없음" : ago(t === "sleep" ? last.end : last.at, now);
+      let sub = asleep ? "누르면 일어남" : feed ? "누르면 다 먹음" : !last ? "" : t === "sleep" ? "일어남"
+        : t === "temp" ? Number(last.v).toFixed(1) + "℃ " + tempBand(Number(last.v), S.meta).label
+        : t === "meal" || t === "med" || t === "diaper" ? TYPES[t].summary(last) : "";
+      if (t === "meal" && next && !feed) sub += (sub ? " · " : "") + "다음 알림 " + fmtTime(next);
+      return `<button class="btile${asleep || feed ? " on" : ""}${last ? "" : " none"}" data-bt="${t}" style="--c:var(--c-${t})">${icon(t)}<span class="bt">${title}</span><span class="bm">${main}</span><span class="bs">${sub}</span></button>`;
     }).join("");
   }
   el.innerHTML = `<div class="board">
