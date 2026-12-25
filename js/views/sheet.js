@@ -1,7 +1,7 @@
 // 아래에서 올라오는 입력 시트 + 기록 입력 폼 + 알림 띠
 import { S, setUI, peopleList, saveRecord, deleteRecord, recsOf, lastOf, medsFor } from "../state.js";
 import { TYPES, TYPE_KEYS, MEAL_KINDS, SYMPTOMS, POO_COLORS, icon, tempBands, tempBand, ageLabel, ageMonths } from "../types.js";
-import { $, esc, toLocalInput, fromLocalInput, fmtTime, fmtDur, agoAt, MIN, HOUR, round1 } from "../util.js";
+import { $, esc, toLocalInput, fromLocalInput, fmtTime, fmtDur, fmtDay, agoAt, MIN, HOUR, round1 } from "../util.js";
 
 const sheetEl = () => $("#sheet"), scrim = () => $("#scrim");
 let onClose = null;
@@ -67,12 +67,66 @@ function defaults(type, pid) {
 // 시각 입력: 오늘이면 날짜 없이 시각만 가운데 크게. 다른 날이면(또는 '다른 날짜'를 누르면) 날짜까지.
 const fullDate = new Set();
 const isToday = (ts) => new Date(ts).toDateString() === new Date().toDateString();
-function timeInput(key, ts, label) {
+function timeInput(key, ts, label, bare) {
+  if (bare) { // 한 줄에 넣는 짧은 꼴: 오늘이면 시각만, 아니면 날짜까지
+    const d = new Date(ts), today = isToday(ts);
+    return `<div class="timebig${today ? "" : " full"}"><input class="input" type="${today ? "time" : "datetime-local"}" data-time="${key}" aria-label="${label}" value="${today ? String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") : toLocalInput(ts)}"></div>`;
+  }
   if (isToday(ts) && !fullDate.has(key)) {
     const d = new Date(ts), v = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
     return `<div class="timebig"><input class="input" type="time" data-time="${key}" aria-label="${label}" value="${v}"><button type="button" class="linkbtn" data-fulldate="${key}">오늘 · 다른 날짜로 바꾸기</button></div>`;
   }
   return `<div class="timebig full"><input class="input" type="datetime-local" data-time="${key}" aria-label="${label}" value="${toLocalInput(ts)}"></div>`;
+}
+// 눈금자: 옆으로 밀어서 값을 바꾼다. 눈금 한 칸 = TICK px, 가운데 바늘에 걸린 칸이 값.
+const TICK = 12, AMT_STEP = 5, AMT_MAX = 400, T_BACK = 180;
+const rb = {}; // 시각 눈금자의 기준 시각(0분). 시각을 직접 바꾸면 그 시각이 새 기준이 된다.
+function ruler(key, lo, hi, cur, every, fmt) {
+  let t = "";
+  for (let i = lo; i <= hi; i++) t += `<span class="rt${i % every === 0 ? " maj" : ""}">${i % every === 0 ? fmt(i) : ""}</span>`;
+  return `<div class="rwrap" aria-hidden="true"><div class="ruler" data-ruler="${key}" data-lo="${lo}" data-cur="${Math.min(hi, Math.max(lo, cur))}"><div class="rtrack">${t}</div></div><i class="rneedle"></i></div>`;
+}
+// 시각 블록: 날짜는 작게, 시각은 가운데 크게, 아래 눈금자로 1분씩 조절
+function timeBlock(f, label) {
+  const now = Date.now();
+  if (rb.at == null || f.at < rb.at - T_BACK * MIN || f.at > rb.at + T_BACK * MIN) rb.at = f.at;
+  const hi = Math.max(0, Math.min(T_BACK, Math.floor((now - rb.at) / MIN)), Math.round((f.at - rb.at) / MIN));
+  const full = fullDate.has("at") || !isToday(f.at);
+  const d = new Date(f.at), v = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  return `<div class="field tblock"><span class="flabel">${label}</span>
+    <div class="tdate"><span data-tdate>${esc(fmtDay(f.at))}</span>${full ? "" : `<button type="button" class="linkbtn" data-fulldate="at">날짜 바꾸기</button>`}</div>
+    <div class="trow"><button type="button" class="chip" data-shift="-60" aria-label="한 시간 앞으로">−1시간</button>
+      <div class="timebig${full ? " full" : ""}">${full
+        ? `<input class="input" type="datetime-local" data-time="at" aria-label="${label}" value="${toLocalInput(f.at)}">`
+        : `<input class="input" type="time" data-time="at" aria-label="${label}" value="${v}">`}</div>
+      <button type="button" class="chip" data-ago="0">지금</button></div>
+    ${ruler("at", -T_BACK, hi, Math.round((f.at - rb.at) / MIN), 5, (i) => (i > 0 ? "+" + i : String(i)))}
+    <p class="note center">눈금을 옆으로 밀면 1분씩 바뀌어요</p></div>`;
+}
+// 눈금자를 지금 값 자리에 맞추고, 밀면 값을 바꾼다. 화면을 다시 그릴 때마다 부른다.
+function initRulers(body, f, redraw) {
+  body.querySelectorAll("[data-ruler]").forEach((el) => {
+    const key = el.dataset.ruler, lo = Number(el.dataset.lo);
+    const place = () => { el.scrollLeft = (Number(el.dataset.cur) - lo) * TICK; };
+    place(); requestAnimationFrame(place);
+    const touched = () => { el._t = Date.now(); };
+    ["pointerdown", "touchstart", "touchmove", "wheel"].forEach((ev) => el.addEventListener(ev, touched, { passive: true }));
+    let timer = 0;
+    el.addEventListener("scroll", () => {
+      if (!el._t || Date.now() - el._t > 4000) return; // 손으로 민 것만 값으로 받는다(코드가 자리를 맞출 때는 무시)
+      const i = lo + Math.round(el.scrollLeft / TICK);
+      if (key === "at") {
+        const at = rb.at + i * MIN; if (at === f.at) return; f.at = at;
+        const inp = body.querySelector("[data-time=at]"), d = new Date(at);
+        if (inp) inp.value = inp.type === "time" ? String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") : toLocalInput(at);
+        const td = body.querySelector("[data-tdate]"); if (td) td.textContent = fmtDay(at);
+      } else {
+        const amt = i * AMT_STEP; if (amt === Number(f.amt || 0)) return; f.amt = amt;
+        const inp = body.querySelector("[data-in=amt]"); if (inp) inp.value = amt;
+      }
+      clearTimeout(timer); timer = setTimeout(redraw, 450); // 멈추면 아래 안내 글(○분 동안 먹었어요 등)을 새로 그린다
+    }, { passive: true });
+  });
 }
 // 시각만 받은 값("HH:MM")은 원래 날짜에 붙인다
 function readTime(t, prev) {
@@ -120,16 +174,19 @@ function formHTML(f, editing) {
   if (f.type === "meal") {
     const isMl = ML_KINDS.includes(f.kind);
     h += `<div class="field"><span class="flabel">무엇을</span>${chips("kind", MEAL_KINDS, f.kind)}</div>`;
-    h += isMl
-      ? `<label class="field"><span>양 (ml)</span><input class="input" type="number" inputmode="numeric" data-in="amt" value="${esc(f.amt || "")}" placeholder="예: 160"></label><div class="chips" style="margin-top:8px">${[-20, -10, 10, 20].map((n) => `<button type="button" class="chip" data-add="${n}">${n > 0 ? "+" : ""}${n}</button>`).join("")}</div>`
-      : `<div class="field"><span class="flabel">먹은 양</span>${chips("amt", ["조금", "보통", "많이"], f.amt)}</div>`;
     if (isMl) {
+      // 분유·모유: 참고 화면(베이비타임)처럼 시각을 맨 위에 크게, 그 아래 양
+      h += timeBlock(f, "먹기 시작한 시각");
+      h += `<div class="field"><span class="flabel">다 먹은 시각</span>${f.end
+        ? `<div class="trow">${timeInput("end", f.end, "다 먹은 시각", true)}<button type="button" class="chip" data-endnow>지금</button><button type="button" class="chip" data-endclear>지우기</button></div><p class="note center">${f.end > f.at ? fmtDur(f.end - f.at) + " 동안 먹었어요" : "다 먹은 시각이 시작보다 빨라요"}</p>`
+        : `<button type="button" class="btn tint block" data-endnow>+ 지금 다 먹었어요</button>`}</div>`;
+      h += `<div class="field"><span class="flabel">먹은 양</span>
+        <div class="amtbig"><input class="input" type="number" inputmode="numeric" min="0" data-in="amt" aria-label="먹은 양 (ml)" value="${esc(f.amt === 0 ? "0" : f.amt || "")}" placeholder="0"><span class="unit">ml</span></div>
+        ${ruler("amt", 0, AMT_MAX / AMT_STEP, Math.round((Number(f.amt) || 0) / AMT_STEP), 4, (i) => String(i * AMT_STEP))}</div>`;
       // 지난 기록에서 자주 쓴 양 (앱이 정한 숫자가 아니라 우리 집 기록에서 뽑는다)
       const past = [...new Set(recsOf(pid, "meal").filter((r) => r.unit === "ml" && Number(r.amt) > 0).slice(0, 30).map((r) => Number(r.amt)))].slice(0, 5).sort((a, b) => a - b);
-      if (past.length) h += `<div class="chips" style="margin-top:8px">${past.map((n) => `<button type="button" class="chip" data-amt="${n}" aria-pressed="${Number(f.amt) === n}">${n}ml</button>`).join("")}</div>`;
-      h += `<div class="field"><span class="flabel">다 먹은 시각</span><div class="chips"><button type="button" class="chip" data-endnow aria-pressed="false">지금 다 먹었어요</button>${f.end ? `<button type="button" class="chip" data-endclear>지우기</button>` : ""}</div>
-        ${f.end ? `<div style="margin-top:8px">${timeInput("end", f.end, "다 먹은 시각")}</div><p class="note">${f.end > f.at ? fmtDur(f.end - f.at) + " 동안 먹었어요" : "다 먹은 시각이 시작보다 빨라요"}</p>` : `<p class="note">비워 둬도 돼요. 누르면 지금 시각이 들어가요.</p>`}</div>`;
-    }
+      if (past.length) h += `<div class="chips center" style="margin-top:8px">${past.map((n) => `<button type="button" class="chip" data-amt="${n}" aria-pressed="${Number(f.amt) === n}">${n}ml</button>`).join("")}</div>`;
+    } else h += `<div class="field"><span class="flabel">먹은 양</span>${chips("amt", ["조금", "보통", "많이"], f.amt)}</div>`;
   }
   if (f.type === "diaper") {
     const v = f.pee && f.poo ? "둘 다" : f.poo ? "대변" : "소변";
@@ -149,10 +206,7 @@ function formHTML(f, editing) {
     h += `<label class="field"><span>키 (cm)</span><input class="input" type="number" inputmode="decimal" step="0.1" data-in="h" value="${esc(f.h)}"></label>
       <label class="field"><span>몸무게 (kg)</span><input class="input" type="number" inputmode="decimal" step="0.1" data-in="w" value="${esc(f.w)}"></label>`;
   }
-  const atLabel = f.type === "sleep" ? "잠든 시각" : f.type === "meal" && ML_KINDS.includes(f.kind) ? "먹기 시작한 시각" : "시각";
-  h += `<div class="field"><span class="flabel">${atLabel}</span>
-    <div class="chips" style="margin-bottom:8px">${[[0, "지금"], [10, "10분 전"], [30, "30분 전"], [60, "1시간 전"]].map(([m, l]) => `<button type="button" class="chip" data-ago="${m}">${l}</button>`).join("")}</div>
-    ${timeInput("at", f.at, atLabel)}</div>`;
+  if (!(f.type === "meal" && ML_KINDS.includes(f.kind))) h += timeBlock(f, f.type === "sleep" ? "잠든 시각" : "시각");
   h += `<label class="field"><span>메모</span><textarea class="input" data-in="memo" placeholder="${f.type === "hospital" ? "진료 내용, 처방, 다음 방문일" : "남길 말이 있으면 적어요"}">${esc(f.memo || "")}</textarea></label>`;
   const saveLabel = f.type === "sleep" && !f.end && !editing ? "잠들었어요" : editing ? "저장" : "기록 저장하기";
   h += `<div class="actions">${editing ? `<button type="button" class="btn danger" data-del>삭제</button>` : ""}<button type="button" class="btn primary" data-save>${saveLabel}</button></div>`;
@@ -181,27 +235,29 @@ function bandNow(f) {
 // pid를 주지 않으면 마지막으로 기록한 구성원(S.sel)이 먼저 골라져 있다.
 export function openRecord(type, pid = S.sel, rec, preset = {}) {
   const editing = !!rec;
-  fullDate.clear();
+  fullDate.clear(); rb.at = null;
   if (!editing) { const who = eligible(type); if (!who.some((p) => p.id === pid)) pid = who[0]?.id; }
   const f = rec ? { ...rec, tags: [...(rec.tags || [])] } : { ...defaults(type, pid), ...preset };
   const titleOf = () => (S.people[f.pid] ? S.people[f.pid].nick + " · " : "") + TYPES[f.type].label;
-  const redraw = () => { setSheetBody(formHTML(f, editing)); };
+  const redraw = () => { setSheetBody(formHTML(f, editing)); initRulers($("#sheet-body"), f, redraw); };
   const reset = (nextType, nextPid) => { // 종류나 사람을 바꾸면 그 사람의 지난 값으로 다시 채운다. 시각은 유지.
     const at = f.at; Object.keys(f).forEach((k) => delete f[k]); Object.assign(f, defaults(nextType, nextPid), { at });
     $("#sheet h2").textContent = titleOf(); redraw();
   };
 
   openSheet(titleOf(), formHTML(f, editing), (body) => {
+    initRulers(body, f, redraw);
     body.oninput = (e) => {
       const t = e.target;
       if (t.dataset.in) {
         f[t.dataset.in] = t.type === "number" || t.type === "range" ? (t.value === "" ? "" : Number(t.value)) : t.value;
+        if (t.dataset.in === "amt") { const r = body.querySelector("[data-ruler=amt]"); if (r) { r._t = 0; r.scrollLeft = Math.round((Number(f.amt) || 0) / AMT_STEP) * TICK; } }
         if (t.dataset.in === "v") { $("#tempnum").textContent = Number(f.v).toFixed(1); $("#bandnow").innerHTML = bandNow(f); }
       }
     };
     body.onchange = (e) => {
       const t = e.target;
-      if (t.dataset.time) { f[t.dataset.time] = readTime(t, f[t.dataset.time]); if (f.type === "sleep" || f.type === "med" || f.type === "meal") redraw(); }
+      if (t.dataset.time) { f[t.dataset.time] = readTime(t, f[t.dataset.time]); if (t.dataset.time === "at") rb.at = f.at; if (f.type === "sleep" || f.type === "med" || f.type === "meal") redraw(); }
       if (t.dataset.withmed) { f.withMed = t.checked ? t.dataset.withmed : ""; redraw(); }
       if (t.dataset.check === "ongoing") { f.end = t.checked ? 0 : Math.max(Date.now(), f.at + MIN); redraw(); }
     };
@@ -212,7 +268,8 @@ export function openRecord(type, pid = S.sel, rec, preset = {}) {
       else if (d.switch) { if (d.switch !== f.type) reset(d.switch, pid); }
       else if ("wake" in d) { const last = lastOf(pid, "sleep"); if (last && !last.end) openRecord("sleep", pid, { ...last, end: Date.now() }); }
       else if (d.fulldate) { fullDate.add(d.fulldate); redraw(); }
-      else if (d.ago) { f.at = Date.now() - Number(d.ago) * MIN; redraw(); }
+      else if (d.ago) { f.at = Date.now() - Number(d.ago) * MIN; rb.at = f.at; redraw(); }
+      else if (d.shift) { f.at += Number(d.shift) * MIN; rb.at = f.at; redraw(); }
       else if (d.step) { f.v = Math.min(42.5, Math.max(34, round1(Number(f.v) + Number(d.step)))); redraw(); }
       else if (d.set === "dkind") { f.pee = d.val !== "대변"; f.poo = d.val !== "소변"; redraw(); }
       else if (d.set === "kind") { if (ML_KINDS.includes(d.val) !== ML_KINDS.includes(f.kind)) f.amt = ""; f.kind = d.val; redraw(); }
