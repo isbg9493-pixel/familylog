@@ -382,3 +382,24 @@ input[type="range"] { width: 100%; height: 44px; accent-color: var(--accent); ma
 .pastrow { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
 .pastrow .pill { min-width: 64px; padding: 0 14px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--label); font-size: 0.9375rem; font-weight: 500; }
 .pastrow .pill[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+
+/* ── 보드 모드 새 판(2026-12-25): 위는 사람 탭(브라우저 탭 모양), 아래는 그 사람의 간편 기록 ── */
+.btabs { display: flex; align-items: flex-end; gap: 4px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+.btabs::-webkit-scrollbar { display: none; }
+.btab { flex: 1 1 0; min-width: 96px; max-width: 260px; min-height: 60px; padding: 8px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px 16px 0 0; background: var(--fill-2); color: var(--label-2); font-size: 1.0625rem; font-weight: 600; border: 0.5px solid transparent; border-bottom: 0; }
+.btab .em { font-size: 1.75rem; line-height: 1; filter: grayscale(0.5); opacity: 0.75; }
+.btab .bn { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; white-space: nowrap; }
+.btab small { font-size: 0.75rem; font-weight: 500; color: var(--label-2); }
+.btab[aria-selected="true"] { background: var(--card); color: var(--label); font-weight: 700; border-color: var(--card-border); box-shadow: inset 0 3px 0 var(--accent-bright); min-height: 66px; position: relative; z-index: 1; margin-bottom: -1px; }
+.btab[aria-selected="true"] .em { filter: none; opacity: 1; }
+.bpanel { background: var(--card); border: 0.5px solid var(--card-border); border-radius: 22px; box-shadow: var(--shadow); padding: 16px; }
+.btiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 700px) { .btiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } .bpanel { padding: 20px; } }
+.btile { min-height: 132px; padding: 14px 10px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; background: color-mix(in srgb, var(--c) 11%, var(--card)); border: 1px solid color-mix(in srgb, var(--c) 26%, transparent); transition: transform 0.15s; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.btile:active { transform: scale(0.96); background: color-mix(in srgb, var(--c) 22%, var(--card)); }
+.btile svg { width: 40px; height: 40px; color: var(--c); }
+.btile .bt { font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.btile .bs { font-size: 0.8125rem; line-height: 1.35; color: var(--label-2); }
+.btile.on { background: color-mix(in srgb, var(--c) 24%, var(--card)); border-color: var(--c); }
+@media (min-width: 700px) { .btile { min-height: 168px; } .btile svg { width: 48px; height: 48px; } .btile .bt { font-size: 1.375rem; } .btile .bs { font-size: 0.9375rem; } }
+.bhint { text-align: center; color: var(--label-2); font-size: 0.8125rem; padding-top: 12px; }
