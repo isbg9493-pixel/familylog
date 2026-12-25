@@ -297,3 +297,16 @@ input[type="range"] { width: 100%; height: 44px; accent-color: var(--accent); ma
 .gapbar.wide { max-width: none; width: 100%; height: 8px; border-radius: 4px; margin-top: 10px; }
 .gapbar.wide i { background: var(--c-meal); border-radius: 4px; }
 .gapbar.wide i.over { background: var(--accent-bright); }
+
+/* ---------- 빨리 기록하는 시트: 큰 선택 버튼, 색 고르기, 숫자판 ---------- */
+.bigrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
+.bigbtn { min-height: 104px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 1.125rem; font-weight: 700; background: color-mix(in srgb, var(--c) 12%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--c) 30%, transparent); }
+.bigbtn svg { width: 32px; height: 32px; color: var(--c); }
+.bigbtn:active, .colorbtn:active, .keypad button:active { transform: scale(0.96); }
+.colorgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.colorbtn { min-height: 84px; border-radius: 16px; background: var(--fill-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 0.9375rem; font-weight: 600; }
+.colorbtn i { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--separator); }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.keypad button { min-height: 60px; border-radius: 16px; background: var(--fill-2); font-size: 1.625rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.keypad .ok { background: var(--accent); color: #fff; font-size: 1.125rem; font-weight: 700; }
+.keypad .ok:disabled { background: var(--fill); color: var(--label-3); }

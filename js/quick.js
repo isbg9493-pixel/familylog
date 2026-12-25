@@ -27,10 +27,12 @@ export function quickMeal(pid) {
   toast(nick(pid) + " · " + (last.kind || "식사") + (last.amt ? " " + last.amt + (last.unit || "") : "") + " 기록했어요", "되돌리기", () => deleteRecord(id));
 }
 // 기저귀: what = "pee" | "poo"
-export function quickDiaper(pid, what = "pee") {
-  const id = saveRecord({ type: "diaper", pid, at: Date.now(), pee: what !== "poo", poo: what === "poo" });
+// what = "pee" | "poo" | "both", color = 대변 색 이름(없어도 됨)
+export function quickDiaper(pid, what = "pee", color = "") {
+  const poo = what !== "pee";
+  const id = saveRecord({ type: "diaper", pid, at: Date.now(), pee: what !== "poo", poo, color: poo ? color : "" });
   flash(id);
-  toast(nick(pid) + " · " + (what === "poo" ? "대변" : "소변") + " 기록했어요", "되돌리기", () => deleteRecord(id));
+  toast(nick(pid) + " · " + (what === "both" ? "소변 + 대변" : poo ? "대변" : "소변") + (poo && color ? " (" + color + ")" : "") + " 기록했어요", "되돌리기", () => deleteRecord(id));
 }
 // 수면: 자는 중이면 '일어남', 아니면 '잠듦'
 export function quickSleep(pid) {

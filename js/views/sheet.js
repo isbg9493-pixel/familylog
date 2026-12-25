@@ -1,6 +1,6 @@
 // 아래에서 올라오는 입력 시트 + 기록 입력 폼 + 알림 띠
 import { S, setUI, peopleList, saveRecord, deleteRecord, recsOf, lastOf, medsFor } from "../state.js";
-import { TYPES, TYPE_KEYS, MEAL_KINDS, SYMPTOMS, icon, tempBands, tempBand, ageLabel, ageMonths } from "../types.js";
+import { TYPES, TYPE_KEYS, MEAL_KINDS, SYMPTOMS, POO_COLORS, icon, tempBands, tempBand, ageLabel, ageMonths } from "../types.js";
 import { $, esc, toLocalInput, fromLocalInput, fmtTime, fmtDur, agoAt, MIN, HOUR, round1 } from "../util.js";
 
 const sheetEl = () => $("#sheet"), scrim = () => $("#scrim");
@@ -112,7 +112,7 @@ function formHTML(f, editing) {
   if (f.type === "diaper") {
     const v = f.pee && f.poo ? "둘 다" : f.poo ? "대변" : "소변";
     h += `<div class="field"><span class="flabel">무엇을</span>${chips("dkind", ["소변", "대변", "둘 다"], v)}</div>`;
-    if (f.poo) h += `<div class="field"><span class="flabel">대변 상태</span>${chips("state", ["보통", "묽음", "단단함"], f.state || "")}</div>`;
+    if (f.poo) h += `<div class="field"><span class="flabel">대변 색</span>${chips("color", POO_COLORS.map((c) => c.name), f.color || "")}</div><div class="field"><span class="flabel">대변 상태</span>${chips("state", ["보통", "묽음", "단단함"], f.state || "")}</div>`;
   }
   if (f.type === "sleep") {
     const asleep = !editing && lastOf(pid, "sleep");
@@ -217,7 +217,7 @@ function submit(f, editing) {
     if (dup && !confirm("2분 안에 같은 종류의 기록이 이미 있어요. 그래도 저장할까요?")) return;
   }
   const { custom, withMed, ...rec } = f; void custom;
-  if (rec.type === "diaper" && !rec.poo) delete rec.state;
+  if (rec.type === "diaper" && !rec.poo) { delete rec.state; delete rec.color; }
   if (rec.type === "med") rec.name = rec.name || "약";
   if (rec.type === "meal") { rec.unit = ML_KINDS.includes(rec.kind) && rec.amt !== "" ? "ml" : ""; if (!ML_KINDS.includes(rec.kind)) delete rec.end; }
   const ids = [saveRecord(rec)];

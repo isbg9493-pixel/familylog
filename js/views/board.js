@@ -5,6 +5,7 @@ import { nextFeedAt, remindReady } from "../remind.js";
 import { quickMeal, quickDiaper, quickSleep, isBaby, feedingOf, startFeed, finishFeed } from "../quick.js";
 import { esc, ago, fmtDur, fmtTime, fmtDay } from "../util.js";
 import { openRecord } from "./sheet.js";
+import { openDiaperQuick } from "./quicksheet.js";
 
 let lock = null;
 // 화면이 꺼지지 않게 (지원하는 기기에서만). 화면을 다시 볼 때마다 새로 건다.
@@ -43,7 +44,8 @@ export function renderBoard(el) {
     if (act === "exit") { keepAwake(false); setUI({ tab: "home" }); }
     else if (act === "meal") { if (isBaby(pid)) { feedingOf(pid) ? finishFeed(pid) : startFeed(pid); } else quickMeal(pid); }
     else if (act === "mealedit") openRecord("meal", pid);
-    else if (act === "pee" || act === "poo") quickDiaper(pid, act);
+    else if (act === "pee") quickDiaper(pid, "pee");
+    else if (act === "poo") openDiaperQuick(pid, "color"); // 대변은 색을 고른 뒤 저장
     else if (act === "sleep") quickSleep(pid);
   };
 }

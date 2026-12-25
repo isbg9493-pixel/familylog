@@ -3,13 +3,15 @@ import { S, setUI, peopleList, recsOf, lastOf, medsFor, saveRecord, deleteRecord
 import { TYPES, icon, orderedTypes, ageLabel } from "../types.js";
 import { insights } from "../insights.js";
 import { nextFeedAt, remindReady } from "../remind.js";
-import { quickFor, QUICK_TYPES, isBaby, feedingOf, startFeed, finishFeed } from "../quick.js";
+import { quickFor, isBaby, feedingOf, startFeed, finishFeed } from "../quick.js";
 import { esc, ago, agoAt, fmtDur, fmtDay, fmtTime, fmtShortDay, startOfDay, DAY, HOUR, dayKey } from "../util.js";
 import { peopleBar, typeChip, recordRow, bandBadge } from "./common.js";
 import { openRecord, medStatus, toast } from "./sheet.js";
 import { openPersonEditor } from "./settings.js";
 import { setTimelineFilter } from "./timeline.js";
 import { openPlanEditor } from "./plans.js";
+import { openDiaperQuick, openTempQuick } from "./quicksheet.js";
+import { quickSleep } from "../quick.js";
 
 const STAT_TYPES = ["temp", "med", "meal", "diaper", "sleep", "symptom"];
 const FOLD_KEY = "familylog.fold";
@@ -143,7 +145,6 @@ export function renderHome(el) {
   const todayList = today.length
     ? `<div class="rows">${shown.map((r) => recordRow(r)).join("")}</div>${today.length > shown.length ? `<button class="btn small block" data-more style="margin:6px 0 8px">오늘 기록 ${today.length - shown.length}개 더 보기</button>` : ""}`
     : `<div class="empty">오늘은 아직 기록이 없어요.<br>간편 기록을 눌러 바로 남겨 보세요.</div>`;
-  const hasQuick = types.some((t) => QUICK_TYPES.includes(t));
   const fold = folded();
 
   const order = list.map((p) => p.id), moved = lastShown && lastShown !== pid;
@@ -152,7 +153,7 @@ export function renderHome(el) {
   el.innerHTML = head + peopleBar(false, S.sel, true) + `<div class="cols ${moved ? "tabin" : ""}" style="--dx:${dx}"><div>
       ${feedCard(pid, now)}
       ${top ? `<div class="notebar">${typeChip(top.type)}<span>${esc(person.nick)} · ${esc(top.t1)}</span></div>` : ""}
-      <div class="sec-title" style="padding-top:${top ? 14 : 4}px">간편 기록${hasQuick ? `<small class="hint">${baby && person.types?.meal ? "수유는 누르면 바로 시작 · 길게 누르면 직접 입력" : "길게 누르면 지난번처럼 바로 기록"}</small>` : ""}</div>
+      <div class="sec-title" style="padding-top:${top ? 14 : 4}px">간편 기록<small class="hint">길게 누르면 자세히 입력</small></div>
       <div class="quick">${quick}</div>
       <div class="sec-title" style="display:flex;justify-content:space-between;align-items:center"><button data-fold class="foldbtn" aria-expanded="${!fold}">${esc(person.nick)}의 오늘 <span class="${fold ? "" : "open"}">${icon("chev")}</span></button><button class="link" data-goto="summary" style="color:var(--accent-text);font-size:0.9375rem;font-weight:600;min-height:44px;margin:-12px 0">병원용 요약</button></div>
       ${fold ? "" : `<div class="card" style="padding:12px 16px 10px;margin-bottom:8px">${ribbon(pid, now)}</div><div class="stats">${stats}</div>`}
@@ -184,9 +185,11 @@ export function renderHome(el) {
     else if (d.rec) { const r = recs().find((x) => x.id === d.rec); if (r) openRecord(r.type, r.pid, r); }
     else if (d.type) {
       if (pressed) { pressed = false; return; } // 길게 눌러 이미 기록했으면 입력창을 열지 않는다
-      const asleep = d.type === "sleep" && lastOf(pid, "sleep");
-      if (asleep && !asleep.end) return openRecord("sleep", pid, { ...asleep, end: Date.now() });
-      if (d.type === "meal" && baby) return feedingOf(pid) ? finishFeed(pid) : startFeed(pid); // 아기 수유: 누르면 0ml로 시작, 다시 누르면 양·끝난 시각 입력
+      // 누르면 바로: 수면은 시작/일어남 기록, 기저귀는 소변·대변 고르기, 체온은 숫자판, 아기 수유는 0ml로 시작
+      if (d.type === "sleep") return quickSleep(pid);
+      if (d.type === "diaper") return openDiaperQuick(pid);
+      if (d.type === "temp") return openTempQuick(pid);
+      if (d.type === "meal" && baby) return feedingOf(pid) ? finishFeed(pid) : startFeed(pid);
       openRecord(d.type, pid);
     }
     else if (d.medrec) { const m = S.meds[d.medrec]; openRecord("med", pid, null, { mid: d.medrec, name: m.name, dose: m.dose || "" }); }
@@ -198,15 +201,15 @@ export function renderHome(el) {
       toast(m.name + " 먹었어요", "되돌리기", () => deleteRecord(id));
     }
   };
-  // 길게 누르기(0.55초): 식사·기저귀·수면은 지난번처럼 바로 기록
+  // 길게 누르기(0.55초): 자세한 입력창을 연다. (아기가 아닌 사람의 식사만 지난번처럼 바로 기록)
   const cancel = () => { clearTimeout(press); press = null; };
   el.onpointerdown = (e) => {
     const t = e.target.closest(".qtile"); cancel(); pressed = false;
-    if (!t || !QUICK_TYPES.includes(t.dataset.type)) return;
+    if (!t) return;
     press = setTimeout(() => {
       pressed = true; navigator.vibrate?.(12);
-      if (t.dataset.type === "meal" && baby) openRecord("meal", pid); // 아기 수유는 반대로: 길게 누르면 직접 입력
-      else quickFor(t.dataset.type, pid);
+      if (t.dataset.type === "meal" && !baby) quickFor("meal", pid);
+      else openRecord(t.dataset.type, pid);
     }, 550);
   };
   el.onpointerup = el.onpointercancel = el.onpointerleave = cancel;
