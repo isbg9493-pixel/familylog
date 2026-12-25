@@ -313,3 +313,12 @@ input[type="range"] { width: 100%; height: 44px; accent-color: var(--accent); ma
 
 /* 진행 중 타일: 둘째 줄에 "누르면 ○○"을 보여 준다 */
 .qtile.on .qs { white-space: normal; }
+
+/* 시각 입력: 오늘이면 시각만 가운데 크게 */
+.timebig { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.timebig .input { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.timebig input[type="time"] { min-height: 72px; font-size: 2rem; letter-spacing: 0.01em; }
+.timebig input[type="time"]::-webkit-date-and-time-value { text-align: center; }
+.timebig.full .input { min-height: 60px; font-size: 1.25rem; }
+.timebig.full input::-webkit-date-and-time-value { text-align: center; }
+.linkbtn { min-height: 44px; padding: 0 12px; color: var(--accent); font-size: 0.875rem; font-weight: 600; }

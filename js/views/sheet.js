@@ -51,6 +51,7 @@ export function medStatus(pid, med, now = Date.now()) {
     : { last, next, ok: false, text: agoAt(last.at, now) + " 먹었어요 · " + fmtTime(next) + "부터 (" + fmtDur(next - now) + " 남음)" };
 }
 
+const HOSP_MED = "병원약";
 function defaults(type, pid) {
   const last = lastOf(pid, type), person = S.people[pid];
   const f = { type, pid, at: Date.now() };
@@ -61,6 +62,24 @@ function defaults(type, pid) {
   if (type === "symptom") f.tags = [];
   if (type === "growth") Object.assign(f, { h: last?.h ?? "", w: last?.w ?? "" });
   return f;
+}
+
+// 시각 입력: 오늘이면 날짜 없이 시각만 가운데 크게. 다른 날이면(또는 '다른 날짜'를 누르면) 날짜까지.
+const fullDate = new Set();
+const isToday = (ts) => new Date(ts).toDateString() === new Date().toDateString();
+function timeInput(key, ts, label) {
+  if (isToday(ts) && !fullDate.has(key)) {
+    const d = new Date(ts), v = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    return `<div class="timebig"><input class="input" type="time" data-time="${key}" aria-label="${label}" value="${v}"><button type="button" class="linkbtn" data-fulldate="${key}">오늘 · 다른 날짜로 바꾸기</button></div>`;
+  }
+  return `<div class="timebig full"><input class="input" type="datetime-local" data-time="${key}" aria-label="${label}" value="${toLocalInput(ts)}"></div>`;
+}
+// 시각만 받은 값("HH:MM")은 원래 날짜에 붙인다
+function readTime(t, prev) {
+  if (t.type !== "time") return fromLocalInput(t.value);
+  const [hh, mm] = (t.value || "").split(":").map(Number);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return prev;
+  const d = new Date(prev || Date.now()); d.setHours(hh, mm, 0, 0); return d.getTime();
 }
 
 function formHTML(f, editing) {
@@ -85,13 +104,16 @@ function formHTML(f, editing) {
   }
   if (f.type === "med") {
     const meds = medsFor(pid);
-    if (meds.length) h += `<div class="field"><span class="flabel">약 고르기</span>${`<div class="chips">` + meds.map((m) => `<button type="button" class="chip" data-med="${m.id}" aria-pressed="${f.mid === m.id}">${esc(m.name)}</button>`).join("") + `<button type="button" class="chip" data-med="" aria-pressed="${!f.mid && f.custom === true}">직접 쓰기</button></div>`}</div>`;
+    // '병원약': 등록하지 않아도 한 번에 고르는 처방약. 이름만 "병원약"으로 남긴다(용량·간격은 앱이 정하지 않는다).
+    const isHosp = !f.mid && !f.custom && f.name === HOSP_MED;
+    h += `<div class="field"><span class="flabel">약 고르기</span><div class="chips">${meds.map((m) => `<button type="button" class="chip" data-med="${m.id}" aria-pressed="${f.mid === m.id}">${esc(m.name)}</button>`).join("")}<button type="button" class="chip" data-hosp aria-pressed="${isHosp}">${HOSP_MED}</button><button type="button" class="chip" data-med="" aria-pressed="${!f.mid && f.custom === true}">직접 쓰기</button></div></div>`;
     const med = meds.find((m) => m.id === f.mid);
     if (med) {
       const st = medStatus(pid, med, f.at);
       h += `<p class="note" style="${st.ok ? "" : "color:var(--label);font-weight:600"}">${esc(st.text)}</p>`;
     }
-    if (!meds.length || (!f.mid && f.custom)) h += `<label class="field"><span>약 이름</span><input class="input" data-in="name" value="${esc(f.name || "")}" placeholder="예: 감기약"></label>`;
+    if (isHosp) h += `<p class="note">처방받은 약을 먹었다고만 남겨요. 먹은 양은 비워 둬도 돼요.</p>`;
+    if (!f.mid && !isHosp && (f.custom || !meds.length)) h += `<label class="field"><span>약 이름</span><input class="input" data-in="name" value="${esc(f.name || "")}" placeholder="예: 감기약"></label>`;
     h += `<label class="field"><span>먹은 양</span><input class="input" data-in="dose" value="${esc(f.dose || "")}" placeholder="예: 5ml, 1알"></label>`;
     if (!meds.length) h += `<p class="note">설정의 약 목록에 등록해 두면 다음부터 한 번에 고를 수 있어요.</p>`;
   }
@@ -106,7 +128,7 @@ function formHTML(f, editing) {
       const past = [...new Set(recsOf(pid, "meal").filter((r) => r.unit === "ml" && Number(r.amt) > 0).slice(0, 30).map((r) => Number(r.amt)))].slice(0, 5).sort((a, b) => a - b);
       if (past.length) h += `<div class="chips" style="margin-top:8px">${past.map((n) => `<button type="button" class="chip" data-amt="${n}" aria-pressed="${Number(f.amt) === n}">${n}ml</button>`).join("")}</div>`;
       h += `<div class="field"><span class="flabel">다 먹은 시각</span><div class="chips"><button type="button" class="chip" data-endnow aria-pressed="false">지금 다 먹었어요</button>${f.end ? `<button type="button" class="chip" data-endclear>지우기</button>` : ""}</div>
-        ${f.end ? `<input class="input" style="margin-top:8px" type="datetime-local" data-time="end" aria-label="다 먹은 시각" value="${toLocalInput(f.end)}"><p class="note">${f.end > f.at ? fmtDur(f.end - f.at) + " 동안 먹었어요" : "다 먹은 시각이 시작보다 빨라요"}</p>` : `<p class="note">비워 둬도 돼요. 누르면 지금 시각이 들어가요.</p>`}</div>`;
+        ${f.end ? `<div style="margin-top:8px">${timeInput("end", f.end, "다 먹은 시각")}</div><p class="note">${f.end > f.at ? fmtDur(f.end - f.at) + " 동안 먹었어요" : "다 먹은 시각이 시작보다 빨라요"}</p>` : `<p class="note">비워 둬도 돼요. 누르면 지금 시각이 들어가요.</p>`}</div>`;
     }
   }
   if (f.type === "diaper") {
@@ -118,7 +140,7 @@ function formHTML(f, editing) {
     const asleep = !editing && lastOf(pid, "sleep");
     if (asleep && !asleep.end) h += `<div class="linkbox" style="padding:12px 14px"><b style="font-weight:600">${esc(S.people[pid]?.nick || "")} · 지금 자는 중이에요 (${fmtDur(Date.now() - asleep.at)}째)</b><button type="button" class="btn tint block small" style="margin-top:8px" data-wake>일어난 시각 기록하기</button></div>`;
     h += `<label class="toggle field"><span style="margin:0;font-size:1rem;color:var(--label);font-weight:500">아직 자는 중</span><input type="checkbox" data-check="ongoing" ${f.end ? "" : "checked"}></label>`;
-    if (f.end) h += `<label class="field"><span>일어난 시각</span><input class="input" type="datetime-local" data-time="end" value="${toLocalInput(f.end)}"></label><p class="note">${f.end > f.at ? fmtDur(f.end - f.at) + " 잤어요" : "일어난 시각이 잠든 시각보다 빨라요"}</p>`;
+    if (f.end) h += `<div class="field"><span class="flabel">일어난 시각</span>${timeInput("end", f.end, "일어난 시각")}</div><p class="note">${f.end > f.at ? fmtDur(f.end - f.at) + " 잤어요" : "일어난 시각이 잠든 시각보다 빨라요"}</p>`;
   }
   if (f.type === "symptom") {
     h += `<div class="field"><span class="flabel">증상 (여러 개 고를 수 있어요)</span><div class="chips">${SYMPTOMS.map((s) => `<button type="button" class="chip" data-tag="${s}" aria-pressed="${f.tags.includes(s)}">${s}</button>`).join("")}</div></div>`;
@@ -127,9 +149,10 @@ function formHTML(f, editing) {
     h += `<label class="field"><span>키 (cm)</span><input class="input" type="number" inputmode="decimal" step="0.1" data-in="h" value="${esc(f.h)}"></label>
       <label class="field"><span>몸무게 (kg)</span><input class="input" type="number" inputmode="decimal" step="0.1" data-in="w" value="${esc(f.w)}"></label>`;
   }
-  h += `<div class="field"><span class="flabel">${f.type === "sleep" ? "잠든 시각" : "시각"}</span>
+  const atLabel = f.type === "sleep" ? "잠든 시각" : f.type === "meal" && ML_KINDS.includes(f.kind) ? "먹기 시작한 시각" : "시각";
+  h += `<div class="field"><span class="flabel">${atLabel}</span>
     <div class="chips" style="margin-bottom:8px">${[[0, "지금"], [10, "10분 전"], [30, "30분 전"], [60, "1시간 전"]].map(([m, l]) => `<button type="button" class="chip" data-ago="${m}">${l}</button>`).join("")}</div>
-    <input class="input" type="datetime-local" data-time="at" aria-label="시각" value="${toLocalInput(f.at)}"></div>`;
+    ${timeInput("at", f.at, atLabel)}</div>`;
   h += `<label class="field"><span>메모</span><textarea class="input" data-in="memo" placeholder="${f.type === "hospital" ? "진료 내용, 처방, 다음 방문일" : "남길 말이 있으면 적어요"}">${esc(f.memo || "")}</textarea></label>`;
   const saveLabel = f.type === "sleep" && !f.end && !editing ? "잠들었어요" : editing ? "저장" : "기록 저장하기";
   h += `<div class="actions">${editing ? `<button type="button" class="btn danger" data-del>삭제</button>` : ""}<button type="button" class="btn primary" data-save>${saveLabel}</button></div>`;
@@ -158,6 +181,7 @@ function bandNow(f) {
 // pid를 주지 않으면 마지막으로 기록한 구성원(S.sel)이 먼저 골라져 있다.
 export function openRecord(type, pid = S.sel, rec, preset = {}) {
   const editing = !!rec;
+  fullDate.clear();
   if (!editing) { const who = eligible(type); if (!who.some((p) => p.id === pid)) pid = who[0]?.id; }
   const f = rec ? { ...rec, tags: [...(rec.tags || [])] } : { ...defaults(type, pid), ...preset };
   const titleOf = () => (S.people[f.pid] ? S.people[f.pid].nick + " · " : "") + TYPES[f.type].label;
@@ -177,7 +201,7 @@ export function openRecord(type, pid = S.sel, rec, preset = {}) {
     };
     body.onchange = (e) => {
       const t = e.target;
-      if (t.dataset.time) { f[t.dataset.time] = fromLocalInput(t.value); if (f.type === "sleep" || f.type === "med" || f.type === "meal") redraw(); }
+      if (t.dataset.time) { f[t.dataset.time] = readTime(t, f[t.dataset.time]); if (f.type === "sleep" || f.type === "med" || f.type === "meal") redraw(); }
       if (t.dataset.withmed) { f.withMed = t.checked ? t.dataset.withmed : ""; redraw(); }
       if (t.dataset.check === "ongoing") { f.end = t.checked ? 0 : Math.max(Date.now(), f.at + MIN); redraw(); }
     };
@@ -187,6 +211,7 @@ export function openRecord(type, pid = S.sel, rec, preset = {}) {
       if (d.who) { if (d.who !== pid) reset(S.people[d.who]?.types?.[f.type] ? f.type : f.type, d.who); }
       else if (d.switch) { if (d.switch !== f.type) reset(d.switch, pid); }
       else if ("wake" in d) { const last = lastOf(pid, "sleep"); if (last && !last.end) openRecord("sleep", pid, { ...last, end: Date.now() }); }
+      else if (d.fulldate) { fullDate.add(d.fulldate); redraw(); }
       else if (d.ago) { f.at = Date.now() - Number(d.ago) * MIN; redraw(); }
       else if (d.step) { f.v = Math.min(42.5, Math.max(34, round1(Number(f.v) + Number(d.step)))); redraw(); }
       else if (d.set === "dkind") { f.pee = d.val !== "대변"; f.poo = d.val !== "소변"; redraw(); }
@@ -197,6 +222,7 @@ export function openRecord(type, pid = S.sel, rec, preset = {}) {
       else if ("endclear" in d) { delete f.end; redraw(); }
       else if (d.add) { f.amt = Math.max(0, (Number(f.amt) || 0) + Number(d.add)); redraw(); }
       else if (d.tag) { f.tags = f.tags.includes(d.tag) ? f.tags.filter((x) => x !== d.tag) : [...f.tags, d.tag]; redraw(); }
+      else if ("hosp" in d) { Object.assign(f, { mid: "", name: HOSP_MED, dose: "", custom: false }); redraw(); }
       else if ("med" in d) {
         const m = medsFor(pid).find((x) => x.id === d.med);
         if (m) Object.assign(f, { mid: m.id, name: m.name, dose: m.dose || "", custom: false });
