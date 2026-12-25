@@ -86,22 +86,21 @@ function ruler(key, lo, hi, cur, every, fmt) {
   for (let i = lo; i <= hi; i++) t += `<span class="rt${i % every === 0 ? " maj" : ""}">${i % every === 0 ? fmt(i) : ""}</span>`;
   return `<div class="rwrap" aria-hidden="true"><div class="ruler" data-ruler="${key}" data-lo="${lo}" data-cur="${Math.min(hi, Math.max(lo, cur))}"><div class="rtrack">${t}</div></div><i class="rneedle"></i></div>`;
 }
-// 시각 블록: 날짜는 작게, 시각은 가운데 크게, 아래 눈금자로 1분씩 조절
-function timeBlock(f, label) {
+// 시각 블록: 한 줄에 이름·날짜, 그 아래 시각을 가운데 크게, 눈금자로 1분씩. 상자·안내 글 없이 깔끔하게.
+function timeBlock(f, label, extra = "") {
   const now = Date.now();
   if (rb.at == null || f.at < rb.at - T_BACK * MIN || f.at > rb.at + T_BACK * MIN) rb.at = f.at;
   const hi = Math.max(0, Math.min(T_BACK, Math.floor((now - rb.at) / MIN)), Math.round((f.at - rb.at) / MIN));
   const full = fullDate.has("at") || !isToday(f.at);
   const d = new Date(f.at), v = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  return `<div class="field tblock"><span class="flabel">${label}</span>
-    <div class="tdate"><span data-tdate>${esc(fmtDay(f.at))}</span>${full ? "" : `<button type="button" class="linkbtn" data-fulldate="at">날짜 바꾸기</button>`}</div>
-    <div class="trow"><button type="button" class="chip" data-shift="-60" aria-label="한 시간 앞으로">−1시간</button>
-      <div class="timebig${full ? " full" : ""}">${full
-        ? `<input class="input" type="datetime-local" data-time="at" aria-label="${label}" value="${toLocalInput(f.at)}">`
-        : `<input class="input" type="time" data-time="at" aria-label="${label}" value="${v}">`}</div>
-      <button type="button" class="chip" data-ago="0">지금</button></div>
-    ${ruler("at", -T_BACK, hi, Math.round((f.at - rb.at) / MIN), 5, (i) => (i > 0 ? "+" + i : String(i)))}
-    <p class="note center">눈금을 옆으로 밀면 1분씩 바뀌어요</p></div>`;
+  return `<div class="sec">
+    <div class="shead"><span class="flabel">${label}</span>${full
+      ? `<span class="datebtn" data-tdate>${esc(fmtDay(f.at))}</span>`
+      : `<button type="button" class="datebtn" data-fulldate="at" aria-label="날짜 바꾸기"><span data-tdate>${esc(fmtDay(f.at))}</span> ›</button>`}</div>
+    <div class="tgrid"><button type="button" class="pill" data-shift="-60" aria-label="한 시간 앞으로">−1시간</button>
+      <input class="tin${full ? " full" : ""}" type="${full ? "datetime-local" : "time"}" data-time="at" aria-label="${label}" value="${full ? toLocalInput(f.at) : v}">
+      <button type="button" class="pill" data-ago="0">지금</button></div>
+    ${ruler("at", -T_BACK, hi, Math.round((f.at - rb.at) / MIN), 5, (i) => (i > 0 ? "+" + i : String(i)))}${extra}</div>`;
 }
 // 눈금자를 지금 값 자리에 맞추고, 밀면 값을 바꾼다. 화면을 다시 그릴 때마다 부른다.
 function initRulers(body, f, redraw) {
@@ -173,19 +172,19 @@ function formHTML(f, editing) {
   }
   if (f.type === "meal") {
     const isMl = ML_KINDS.includes(f.kind);
-    h += `<div class="field"><span class="flabel">무엇을</span>${chips("kind", MEAL_KINDS, f.kind)}</div>`;
+    h += `<div class="field"><span class="flabel">무엇을</span>${chips("kind", MEAL_KINDS.includes(f.kind) ? MEAL_KINDS : [...MEAL_KINDS, f.kind], f.kind)}</div>`;
     if (isMl) {
-      // 분유·모유: 참고 화면(베이비타임)처럼 시각을 맨 위에 크게, 그 아래 양
-      h += timeBlock(f, "먹기 시작한 시각");
-      h += `<div class="field"><span class="flabel">다 먹은 시각</span>${f.end
-        ? `<div class="trow">${timeInput("end", f.end, "다 먹은 시각", true)}<button type="button" class="chip" data-endnow>지금</button><button type="button" class="chip" data-endclear>지우기</button></div><p class="note center">${f.end > f.at ? fmtDur(f.end - f.at) + " 동안 먹었어요" : "다 먹은 시각이 시작보다 빨라요"}</p>`
-        : `<button type="button" class="btn tint block" data-endnow>+ 지금 다 먹었어요</button>`}</div>`;
-      h += `<div class="field"><span class="flabel">먹은 양</span>
-        <div class="amtbig"><input class="input" type="number" inputmode="numeric" min="0" data-in="amt" aria-label="먹은 양 (ml)" value="${esc(f.amt === 0 ? "0" : f.amt || "")}" placeholder="0"><span class="unit">ml</span></div>
-        ${ruler("amt", 0, AMT_MAX / AMT_STEP, Math.round((Number(f.amt) || 0) / AMT_STEP), 4, (i) => String(i * AMT_STEP))}</div>`;
+      // 분유·모유: 참고 화면(베이비타임)처럼 시각이 맨 위, 그 아래 양
+      const today = f.end && isToday(f.end), e = new Date(f.end || 0);
+      h += timeBlock(f, "먹기 시작", f.end
+        ? `<div class="endrow"><span class="elabel">다 먹은 시각</span><input class="tin sm${today ? "" : " full"}" type="${today ? "time" : "datetime-local"}" data-time="end" aria-label="다 먹은 시각" value="${today ? String(e.getHours()).padStart(2, "0") + ":" + String(e.getMinutes()).padStart(2, "0") : toLocalInput(f.end)}"><span class="dur">${f.end > f.at ? fmtDur(f.end - f.at) + " 동안" : "시작보다 빨라요"}</span><button type="button" class="xbtn" data-endclear aria-label="다 먹은 시각 지우기">×</button></div>`
+        : `<button type="button" class="addrow" data-endnow>＋ 지금 다 먹었어요</button>`);
       // 지난 기록에서 자주 쓴 양 (앱이 정한 숫자가 아니라 우리 집 기록에서 뽑는다)
-      const past = [...new Set(recsOf(pid, "meal").filter((r) => r.unit === "ml" && Number(r.amt) > 0).slice(0, 30).map((r) => Number(r.amt)))].slice(0, 5).sort((a, b) => a - b);
-      if (past.length) h += `<div class="chips center" style="margin-top:8px">${past.map((n) => `<button type="button" class="chip" data-amt="${n}" aria-pressed="${Number(f.amt) === n}">${n}ml</button>`).join("")}</div>`;
+      const past = [...new Set(recsOf(pid, "meal").filter((r) => r.unit === "ml" && Number(r.amt) > 0).slice(0, 30).map((r) => Number(r.amt)))].slice(0, 4).sort((a, b) => a - b);
+      h += `<div class="sec"><div class="shead"><span class="flabel">먹은 양</span></div>
+        <div class="amtbig"><input class="tin" type="number" inputmode="numeric" min="0" data-in="amt" aria-label="먹은 양 (ml)" value="${esc(f.amt === 0 ? "0" : f.amt || "")}" placeholder="0"><span class="unit">ml</span></div>
+        ${ruler("amt", 0, AMT_MAX / AMT_STEP, Math.round((Number(f.amt) || 0) / AMT_STEP), 4, (i) => String(i * AMT_STEP))}
+        ${past.length ? `<div class="pastrow">${past.map((n) => `<button type="button" class="pill" data-amt="${n}" aria-pressed="${Number(f.amt) === n}">${n}</button>`).join("")}</div>` : ""}</div>`;
     } else h += `<div class="field"><span class="flabel">먹은 양</span>${chips("amt", ["조금", "보통", "많이"], f.amt)}</div>`;
   }
   if (f.type === "diaper") {

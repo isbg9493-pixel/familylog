@@ -28,7 +28,7 @@ export const icon = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 
 // 먹는 중: ml로 재는 식사인데 양이 0이고 끝난 시각이 없고, 시작한 지 2시간이 안 된 기록
 export const FEED_OPEN_MS = 2 * 3600000;
 export const isFeeding = (r, now = Date.now()) => !!r && r.type !== undefined && r.unit === "ml" && !Number(r.amt) && !r.end && now - r.at < FEED_OPEN_MS && (r.type === "meal");
-export const MEAL_KINDS = ["분유", "모유", "이유식", "밥", "간식", "물"];
+export const MEAL_KINDS = ["분유", "모유", "이유식", "밥", "간식"]; // "물"은 2026-12-25에 뺐다(옛 기록은 그대로 보인다)
 // 대변 색 — 본 대로 고르는 기록용 이름이다. 색에 대한 판단은 앱이 하지 않는다.
 export const POO_COLORS = [{ name: "노란색", hex: "#e3b530" }, { name: "갈색", hex: "#8a5a2b" }, { name: "초록색", hex: "#5d8a3a" }, { name: "검은색", hex: "#2b2622" }, { name: "붉은색", hex: "#b23a2e" }, { name: "흰색·회색", hex: "#d9d6cf" }];
 export const SYMPTOMS = ["기침", "콧물", "구토", "설사", "발진", "두통", "복통", "목 아픔", "기운 없음"];

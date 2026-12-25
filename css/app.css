@@ -348,3 +348,37 @@ input[type="range"] { width: 100%; height: 44px; accent-color: var(--accent); ma
 .trow .timebig input[type="time"] { font-size: 1.75rem; padding: 12px 4px; }
 .amtbig .input { width: 3.4ch; }
 .tblock .note.center { margin-top: 2px; }
+
+/* ── 시각·양 입력 정리판(2026-12-25): 상자 없이 가는 줄로 나누고, 큰 숫자만 또렷하게 ── */
+.sec { margin-top: 18px; padding-top: 14px; border-top: 0.5px solid var(--separator); }
+.shead { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.shead .flabel { margin: 0; }
+.datebtn { font-size: 0.8125rem; font-weight: 600; color: var(--label-2); min-height: 44px; margin: -8px 0; display: inline-flex; align-items: center; gap: 4px; }
+.tgrid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; margin-top: 2px; }
+.tgrid .pill:first-child { justify-self: start; }
+.tgrid .pill:last-child { justify-self: end; }
+.pill { min-height: 44px; padding: 0 4px; font-size: 0.875rem; font-weight: 600; color: var(--accent-text); white-space: nowrap; }
+.tin { border: 0; background: none; outline: none; -webkit-appearance: none; appearance: none; color: var(--label); text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 2.5rem; line-height: 1.1; min-height: 56px; padding: 0; margin: 0; min-width: 0; border-radius: 12px; }
+.tin::-webkit-date-and-time-value { text-align: center; }
+.tin::-webkit-calendar-picker-indicator { display: none; }
+.tin:focus-visible { box-shadow: 0 0 0 2px var(--accent-bright); }
+.tin.full { font-size: 1.125rem; }
+.tin.sm { font-size: 1.25rem; min-height: 44px; }
+.sec .rwrap { margin-top: 6px; }
+.sec .rtrack { height: 44px; }
+.sec .rt { font-size: 0.75rem; font-weight: 500; }
+.sec .rt::before { width: 1.5px; margin-left: -0.75px; height: 8px; }
+.sec .rt.maj::before { height: 16px; background: var(--label-3); }
+.sec .rneedle { width: 3px; margin-left: -1.5px; height: 24px; top: -4px; }
+.addrow { display: block; width: 100%; min-height: 44px; margin-top: 6px; text-align: center; font-size: 0.9375rem; font-weight: 600; color: var(--accent-text); }
+.endrow { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; }
+.endrow .elabel { font-size: 0.8125rem; font-weight: 600; color: var(--label-2); }
+.endrow .tin { margin-left: auto; }
+.endrow .dur { font-size: 0.8125rem; color: var(--label-2); white-space: nowrap; }
+.xbtn { width: 44px; height: 44px; text-align: right; font-size: 1.375rem; line-height: 1; color: var(--label-2); }
+.sec .amtbig { margin-top: -4px; }
+.amtbig .tin { width: 3.2ch; font-size: 3rem; -moz-appearance: textfield; }
+.amtbig .tin::-webkit-outer-spin-button, .amtbig .tin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pastrow { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+.pastrow .pill { min-width: 64px; padding: 0 14px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--label); font-size: 0.9375rem; font-weight: 500; }
+.pastrow .pill[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
